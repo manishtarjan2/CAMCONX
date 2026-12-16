@@ -11,7 +11,9 @@ dotenv.config();
 
 const app = express();
 const PORT = process.env.PORT || 5000;
-const CORS_ORIGIN = process.env.CORS_ORIGIN ? process.env.CORS_ORIGIN.split(',') : ['http://localhost:3000', 'http://localhost:3001'];
+const CORS_ORIGIN = process.env.CORS_ORIGIN
+  ? process.env.CORS_ORIGIN.split(',')
+  : ['http://localhost:3000', 'http://localhost:3001', 'http://localhost:3002'];
 
 // Security & Utility Middlewares
 app.use(helmet());
@@ -44,13 +46,15 @@ app.use('/api/v1', apiRouter);
 // Global Error Handler
 app.use(errorHandler);
 
-// Start HTTP Server
-app.listen(PORT, () => {
-  console.log(`====================================================`);
-  console.log(`🚀 CAMCONX Backend Engine running on http://localhost:${PORT}`);
-  console.log(`📡 Multi-Tenant Base API: http://localhost:${PORT}/api/v1`);
-  console.log(`🩺 Health Endpoint: http://localhost:${PORT}/api/v1/health`);
-  console.log(`====================================================`);
-});
+// Start HTTP Server only outside serverless environments (e.g. local dev / Node host)
+if (!process.env.VERCEL) {
+  app.listen(PORT, () => {
+    console.log(`====================================================`);
+    console.log(`🚀 CAMCONX Backend Engine running on http://localhost:${PORT}`);
+    console.log(`📡 Multi-Tenant Base API: http://localhost:${PORT}/api/v1`);
+    console.log(`🩺 Health Endpoint: http://localhost:${PORT}/api/v1/health`);
+    console.log(`====================================================`);
+  });
+}
 
 export default app;
