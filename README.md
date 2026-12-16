@@ -48,9 +48,24 @@ pnpm install
 ```bash
 pnpm dev
 ```
-- **Frontend App**: [http://localhost:3001](http://localhost:3001)
+- **Frontend App**: [http://localhost:3002](http://localhost:3002)
 - **Backend API**: [http://localhost:5000/api/v1](http://localhost:5000/api/v1)
 - **Health Endpoint**: [http://localhost:5000/api/v1/health](http://localhost:5000/api/v1/health)
+
+### Optional local infrastructure
+
+Copy `compose.env.example` to `.env`, replace the placeholder credentials, then start PostgreSQL, Redis, and MinIO:
+
+```powershell
+Copy-Item compose.env.example .env
+docker compose up -d
+```
+
+## Deploy the frontend to Vercel
+
+Import this repository into Vercel and set the project **Root Directory** to `frontend`. Vercel detects the Next.js framework and uses the frontend build script. `frontend/vercel.json` limits the pnpm install to the frontend workspace and its dependencies.
+
+The current frontend runs with in-memory demo data and does not call the standalone Express API. Changes are not persisted across refreshes. The backend and its PostgreSQL, Redis, and MinIO services need separate hosting and configuration if you want persistent, API-backed data.
 
 ---
 
