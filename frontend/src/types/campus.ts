@@ -316,3 +316,28 @@ export interface CampusClass {
   subjects: string[]; // ["Physics", "Chemistry", "Mathematics", "Computer Science"]
   maxCapacity: number;
 }
+
+export interface SubjectMarksSubmission {
+  id: string;
+  institutionId: string;
+  className: string;
+  subject: string;
+  facultyId: string;
+  facultyName: string;
+  examTerm: string;
+  submittedAt: string;
+  studentsGradedCount: number;
+  status: 'SUBMITTED';
+}
+
+export interface ClassResultDeclaration {
+  id: string;
+  institutionId: string;
+  className: string;
+  examTerm: string;
+  declarationDate: string;
+  status: 'PENDING_TEACHERS' | 'READY_TO_DECLARE' | 'DECLARED';
+  declaredBy?: string;
+  declaredAt?: string;
+  announcementNote?: string;
+}

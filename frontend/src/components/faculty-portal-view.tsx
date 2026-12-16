@@ -33,8 +33,12 @@ export function FacultyPortalView() {
     currentUser,
     faculty,
     students,
+    classes,
     assignments,
     timetableSlots,
+    subjectMarksSubmissions,
+    classResultDeclarations,
+    submitClassSubjectMarks,
     createAssignment,
     updateStudentAttendance,
   } = usePlatform();
@@ -45,14 +49,18 @@ export function FacultyPortalView() {
     faculty.find((f) => f.id === currentUser?.camId) ||
     faculty.find((f) => f.institutionId === currentInstitution.id) ||
     faculty[0];
+  const campusClasses = classes.filter((c) => c.institutionId === currentInstitution.id);
   const [now, setNow] = useState<Date>(() => new Date());
   const [selectedDayKey, setSelectedDayKey] = useState<WeekdayKey>(() => getDefaultWeekdayKey(new Date()));
   const [selectedSubject, setSelectedSubject] = useState(
     activeFaculty?.assignedSubjects?.[0] || "Mathematics"
   );
   const [selectedClass, setSelectedClass] = useState(
-    activeFaculty?.assignedClassesOrCourses?.[0] || "Class 10 - Section A"
+    activeFaculty?.assignedClassesOrCourses?.[0] || campusClasses[0]?.name || "Class 10 - Section A"
   );
+  const [examTerm, setExamTerm] = useState("Term 1 / Mid-Term 2026");
+  const [marksDrafts, setMarksDrafts] = useState<Record<string, { internal: number; exam: number }>>({});
+  const [marksSuccessBanner, setMarksSuccessBanner] = useState<string | null>(null);
   const [assignmentTitle, setAssignmentTitle] = useState("");
   const [assignmentDesc, setAssignmentDesc] = useState("");
   const [assignmentPoints, setAssignmentPoints] = useState(100);
@@ -550,55 +558,312 @@ export function FacultyPortalView() {
         </div>
       )}
 
-      {/* SUBTAB: Gradebook */}
-      {activeSubTab === "GRADEBOOK" && (
-        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <h2 className="text-base font-bold text-white">Cumulative Academic Gradebook</h2>
-              <p className="text-xs text-slate-400">
-                Term evaluations, internal scores, and automated report card calculation.
-              </p>
-            </div>
-            <button className="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold flex items-center gap-1.5 transition">
-              <FileCheck2 className="w-3.5 h-3.5" /> Finalize Term Report Cards
-            </button>
-          </div>
+      {/* SUBTAB: Gradebook (Class-Wise Subject Marks Upload) */}
+      {activeSubTab === "GRADEBOOK" && (() => {
+        const activeClassObj =
+          campusClasses.find((c) => c.name === selectedClass) || campusClasses[0];
+        const effectiveClassName = activeClassObj?.name || selectedClass;
+        const classStudents = campusStudents.filter(
+          (st) => st.currentProgramOrClass === effectiveClassName
+        );
+        const targetStudents = classStudents.length > 0 ? classStudents : campusStudents;
 
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-slate-950/60 text-slate-400 border-b border-slate-800">
-                <tr>
-                  <th className="p-3">Student Name</th>
-                  <th className="p-3">Program / Class</th>
-                  <th className="p-3">Internal Test (30)</th>
-                  <th className="p-3">Mid-Term (70)</th>
-                  <th className="p-3">Overall Performance</th>
-                  <th className="p-3 text-right">Passport Status</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-800/60">
-                {campusStudents.map((st) => (
-                  <tr key={st.id} className="hover:bg-slate-800/30 transition">
-                    <td className="p-3 font-semibold text-white">{st.fullName}</td>
-                    <td className="p-3 text-slate-400">{st.currentProgramOrClass}</td>
-                    <td className="p-3 text-indigo-300 font-mono">28 / 30</td>
-                    <td className="p-3 text-indigo-300 font-mono">66 / 70</td>
-                    <td className="p-3">
-                      <span className="font-bold text-emerald-400">{st.overallGradeOrCGPA}</span>
-                    </td>
-                    <td className="p-3 text-right">
-                      <span className="px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 text-[11px] font-medium">
-                        Verified on Passport
-                      </span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+        const subjectOptions = Array.from(
+          new Set([
+            ...(activeFaculty?.assignedSubjects || []),
+            ...(activeClassObj?.subjects || []),
+          ])
+        );
+        const effectiveSubject = subjectOptions.includes(selectedSubject)
+          ? selectedSubject
+          : subjectOptions[0] || selectedSubject;
+
+        const getStudentDraft = (student: (typeof campusStudents)[number]) => {
+          const draftKey = `${effectiveClassName}::${effectiveSubject}::${student.id}`;
+          if (marksDrafts[draftKey]) return marksDrafts[draftKey];
+          const existing = student.academicScores.find(
+            (sc) => sc.subject.toLowerCase() === effectiveSubject.toLowerCase()
+          );
+          return existing
+            ? { internal: existing.internal, exam: existing.exam }
+            : { internal: 22, exam: 64 };
+        };
+
+        const computeGradeLabel = (total: number) => {
+          if (total >= 90) return "A+";
+          if (total >= 80) return "A";
+          if (total >= 70) return "B+";
+          if (total >= 60) return "B";
+          if (total >= 50) return "C";
+          return "D";
+        };
+
+        const classSubmissions = subjectMarksSubmissions.filter(
+          (sub) =>
+            sub.institutionId === currentInstitution.id &&
+            sub.className === effectiveClassName &&
+            sub.examTerm === examTerm
+        );
+        const currentDeclaration = classResultDeclarations.find(
+          (decl) =>
+            decl.institutionId === currentInstitution.id &&
+            decl.className === effectiveClassName
+        );
+        const curriculumSubjects = activeClassObj?.subjects || subjectOptions;
+        const submittedSubjectSet = new Set(
+          classSubmissions.map((s) => s.subject.toLowerCase())
+        );
+
+        const handleBatchMarksSubmit = (e: React.FormEvent) => {
+          e.preventDefault();
+          if (!activeFaculty || targetStudents.length === 0) return;
+
+          const entries = targetStudents.map((st) => {
+            const draft = getStudentDraft(st);
+            return {
+              studentId: st.id,
+              internal: Math.max(0, Math.min(30, Number(draft.internal))),
+              exam: Math.max(0, Math.min(70, Number(draft.exam))),
+            };
+          });
+
+          submitClassSubjectMarks({
+            className: effectiveClassName,
+            subject: effectiveSubject,
+            facultyId: activeFaculty.id,
+            facultyName: activeFaculty.name,
+            examTerm,
+            entries,
+          });
+
+          setMarksSuccessBanner(
+            `Submitted ${effectiveSubject} marks for ${effectiveClassName} (${entries.length} students). Recorded under ${activeFaculty.name} (${activeFaculty.id}).`
+          );
+        };
+
+        return (
+          <div className="space-y-6">
+            <form
+              onSubmit={handleBatchMarksSubmit}
+              className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-5"
+            >
+              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-slate-800 pb-4">
+                <div>
+                  <h2 className="text-base font-bold text-white">
+                    Class-Wise Subject Marks Upload
+                  </h2>
+                  <p className="text-xs text-slate-400 mt-0.5">
+                    Select your assigned class and subject, enter marks for each student, and submit to the Examination Cell for result declaration.
+                  </p>
+                </div>
+                <button
+                  type="submit"
+                  className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold flex items-center gap-1.5 self-start lg:self-auto shadow-lg shadow-indigo-600/30 transition"
+                >
+                  <FileCheck2 className="w-4 h-4" /> Submit {effectiveSubject} Marks for Class
+                </button>
+              </div>
+
+              {marksSuccessBanner && (
+                <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-xs text-emerald-300 flex items-center justify-between gap-2">
+                  <span className="flex items-center gap-1.5 font-medium">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                    {marksSuccessBanner}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setMarksSuccessBanner(null)}
+                    className="text-[11px] underline shrink-0"
+                  >
+                    Dismiss
+                  </button>
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                <div>
+                  <label className="text-slate-400 block mb-1 font-medium">
+                    Select Class / Batch *
+                  </label>
+                  <select
+                    value={effectiveClassName}
+                    onChange={(e) => setSelectedClass(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-white"
+                  >
+                    {campusClasses.map((cls) => (
+                      <option key={cls.id} value={cls.name}>
+                        {cls.name} ({cls.code})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="text-slate-400 block mb-1 font-medium">
+                    Select Your Subject *
+                  </label>
+                  <select
+                    value={effectiveSubject}
+                    onChange={(e) => setSelectedSubject(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-white"
+                  >
+                    {subjectOptions.map((sub) => (
+                      <option key={sub} value={sub}>
+                        {sub}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="text-slate-400 block mb-1 font-medium">
+                    Examination Term
+                  </label>
+                  <select
+                    value={examTerm}
+                    onChange={(e) => setExamTerm(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-white"
+                  >
+                    <option value="Term 1 / Mid-Term 2026">Term 1 / Mid-Term 2026</option>
+                    <option value="Final Term 2026">Final Term 2026</option>
+                  </select>
+                </div>
+              </div>
+
+              {classStudents.length === 0 && (
+                <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-xs text-amber-300">
+                  No students are specifically assigned to {effectiveClassName} in demo seed data yet; showing campus learners so you can test class marks submission.
+                </div>
+              )}
+
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-slate-950/60 text-slate-400 border-b border-slate-800">
+                    <tr>
+                      <th className="p-3">Student & ID</th>
+                      <th className="p-3">Roll No</th>
+                      <th className="p-3">Internal (Max 30)</th>
+                      <th className="p-3">Exam / Theory (Max 70)</th>
+                      <th className="p-3">Total (100)</th>
+                      <th className="p-3">Grade</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-800/60">
+                    {targetStudents.map((st) => {
+                      const draft = getStudentDraft(st);
+                      const draftKey = `${effectiveClassName}::${effectiveSubject}::${st.id}`;
+                      const total = Number(draft.internal) + Number(draft.exam);
+                      const grade = computeGradeLabel(total);
+                      return (
+                        <tr key={st.id} className="hover:bg-slate-800/30 transition">
+                          <td className="p-3">
+                            <div className="font-semibold text-white">{st.fullName}</div>
+                            <div className="text-[10px] font-mono text-indigo-400">{st.id}</div>
+                          </td>
+                          <td className="p-3 text-slate-400 font-mono">{st.rollNo}</td>
+                          <td className="p-3">
+                            <input
+                              type="number"
+                              min={0}
+                              max={30}
+                              value={draft.internal}
+                              onChange={(e) =>
+                                setMarksDrafts((prev) => ({
+                                  ...prev,
+                                  [draftKey]: { ...draft, internal: Number(e.target.value) },
+                                }))
+                              }
+                              className="w-20 px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-white font-mono"
+                            />
+                          </td>
+                          <td className="p-3">
+                            <input
+                              type="number"
+                              min={0}
+                              max={70}
+                              value={draft.exam}
+                              onChange={(e) =>
+                                setMarksDrafts((prev) => ({
+                                  ...prev,
+                                  [draftKey]: { ...draft, exam: Number(e.target.value) },
+                                }))
+                              }
+                              className="w-20 px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-white font-mono"
+                            />
+                          </td>
+                          <td className="p-3 font-mono font-bold text-indigo-300">{total} / 100</td>
+                          <td className="p-3">
+                            <span className="px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 font-bold">
+                              {grade}
+                            </span>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </form>
+
+            {/* Subject Teacher Submission Progress & Result Declaration Date */}
+            <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-bold text-white">
+                    {effectiveClassName} — Subject Submission Status & Result Declaration
+                  </h3>
+                  <p className="text-xs text-slate-400 mt-0.5">
+                    Once all subject teachers submit their marks, the School/College Admin declares the final result.
+                  </p>
+                </div>
+                {currentDeclaration && (
+                  <div
+                    className={`px-3 py-1.5 rounded-xl text-xs font-semibold border ${
+                      currentDeclaration.status === "DECLARED"
+                        ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/30"
+                        : currentDeclaration.status === "READY_TO_DECLARE"
+                        ? "bg-indigo-500/10 text-indigo-300 border-indigo-500/30"
+                        : "bg-amber-500/10 text-amber-300 border-amber-500/30"
+                    }`}
+                  >
+                    {currentDeclaration.status === "DECLARED"
+                      ? `Declared on ${currentDeclaration.declarationDate}`
+                      : `Declaration Date: ${currentDeclaration.declarationDate}`}
+                  </div>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                {curriculumSubjects.map((sub) => {
+                  const subRecord = classSubmissions.find(
+                    (s) => s.subject.toLowerCase() === sub.toLowerCase()
+                  );
+                  const isSubmitted = submittedSubjectSet.has(sub.toLowerCase());
+                  return (
+                    <div
+                      key={sub}
+                      className="p-3 rounded-xl bg-slate-950/60 border border-slate-800 text-xs space-y-1"
+                    >
+                      <div className="font-bold text-white">{sub}</div>
+                      {isSubmitted && subRecord ? (
+                        <>
+                          <div className="text-emerald-400 font-semibold">✓ Submitted</div>
+                          <div className="text-[11px] text-slate-400">
+                            By {subRecord.facultyName}
+                          </div>
+                          <div className="text-[10px] text-slate-500">{subRecord.submittedAt}</div>
+                        </>
+                      ) : (
+                        <div className="text-amber-400 font-medium">⏳ Pending Subject Teacher</div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
     </div>
   );
 }

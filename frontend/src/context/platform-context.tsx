@@ -23,6 +23,8 @@ import {
   SubscriptionCadence,
   InstitutionType,
   TimetableSlot,
+  SubjectMarksSubmission,
+  ClassResultDeclaration,
 } from "@/types/campus";
 import {
   calculateLibraryFine,
@@ -44,6 +46,8 @@ import {
   INITIAL_CLASSES,
   INITIAL_FEE_STRUCTURES,
   INITIAL_TIMETABLE_SLOTS,
+  INITIAL_MARKS_SUBMISSIONS,
+  INITIAL_RESULT_DECLARATIONS,
 } from "@/lib/seed-data";
 
 interface PlatformContextType {
@@ -135,6 +139,23 @@ interface PlatformContextType {
     subject: string,
     marks: { internal: number; exam: number }
   ) => void;
+  subjectMarksSubmissions: SubjectMarksSubmission[];
+  classResultDeclarations: ClassResultDeclaration[];
+  submitClassSubjectMarks: (data: {
+    className: string;
+    subject: string;
+    facultyId: string;
+    facultyName: string;
+    examTerm: string;
+    entries: Array<{ studentId: string; internal: number; exam: number }>;
+  }) => SubjectMarksSubmission;
+  announceClassResultDeclaration: (data: {
+    className: string;
+    examTerm: string;
+    declarationDate: string;
+    declareNow: boolean;
+    announcementNote?: string;
+  }) => ClassResultDeclaration;
   updateInstitutionModules: (modules: Partial<Institution['modules']>) => void;
   updateInstitutionDetails: (data: Partial<Institution>) => void;
   updateFeeStructure: (structure: FeeStructure) => void;
@@ -178,6 +199,12 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
   const [auditLogs, setAuditLogs] = useState<SecurityAuditRecord[]>(INITIAL_AUDIT_LOGS);
   const [classes, setClasses] = useState<CampusClass[]>(INITIAL_CLASSES);
   const [timetableSlots, setTimetableSlots] = useState<TimetableSlot[]>(INITIAL_TIMETABLE_SLOTS);
+  const [subjectMarksSubmissions, setSubjectMarksSubmissions] = useState<SubjectMarksSubmission[]>(
+    INITIAL_MARKS_SUBMISSIONS
+  );
+  const [classResultDeclarations, setClassResultDeclarations] = useState<ClassResultDeclaration[]>(
+    INITIAL_RESULT_DECLARATIONS
+  );
   const [platformSubscriptionPrices, setPlatformSubscriptionPrices] =
     useState<PlatformSubscriptionPrices>({
       SCHOOL: { MONTHLY: 0, YEARLY: 0 },
@@ -1259,61 +1286,71 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
     setTimetableSlots((prev) => prev.filter((slot) => slot.id !== slotId));
   };
 
+  const computeGradeFromTotal = (total: number): string => {
+    if (total >= 90) return "A+";
+    if (total >= 80) return "A";
+    if (total >= 70) return "B+";
+    if (total >= 60) return "B";
+    if (total >= 50) return "C";
+    return "D";
+  };
+
+  const applyScoreToStudent = (
+    student: StudentRecord,
+    subject: string,
+    marks: { internal: number; exam: number }
+  ): StudentRecord => {
+    const total = marks.internal + marks.exam;
+    const grade = computeGradeFromTotal(total);
+    const existingScoreIdx = student.academicScores.findIndex(
+      (sc) => sc.subject.toLowerCase() === subject.toLowerCase()
+    );
+    const newScores = [...student.academicScores];
+
+    if (existingScoreIdx >= 0) {
+      newScores[existingScoreIdx] = {
+        subject,
+        internal: marks.internal,
+        exam: marks.exam,
+        total,
+        grade,
+      };
+    } else {
+      newScores.push({
+        subject,
+        internal: marks.internal,
+        exam: marks.exam,
+        total,
+        grade,
+      });
+    }
+
+    const avgScore = Math.round(newScores.reduce((acc, curr) => acc + curr.total, 0) / newScores.length);
+    let overallGrade = "A";
+    if (avgScore >= 90) overallGrade = "A+";
+    else if (avgScore >= 75) overallGrade = "A";
+    else if (avgScore >= 60) overallGrade = "B";
+
+    return {
+      ...student,
+      academicScores: newScores,
+      overallGradeOrCGPA:
+        currentInstitution.type === "COLLEGE" ? `${(avgScore / 10).toFixed(1)} CGPA` : overallGrade,
+    };
+  };
+
   const uploadStudentMarks = (
     studentId: string,
     subject: string,
     marks: { internal: number; exam: number }
   ) => {
     const total = marks.internal + marks.exam;
-    let grade = "C";
-    if (total >= 90) grade = "A+";
-    else if (total >= 80) grade = "A";
-    else if (total >= 70) grade = "B+";
-    else if (total >= 60) grade = "B";
-    else if (total >= 50) grade = "C";
-    else grade = "D";
+    const grade = computeGradeFromTotal(total);
 
     setStudents((prev) =>
-      prev.map((s) => {
-        if (s.id !== studentId) return s;
-
-        const existingScoreIdx = s.academicScores.findIndex((sc) => sc.subject.toLowerCase() === subject.toLowerCase());
-        let newScores = [...s.academicScores];
-
-        if (existingScoreIdx >= 0) {
-          newScores[existingScoreIdx] = {
-            subject,
-            internal: marks.internal,
-            exam: marks.exam,
-            total,
-            grade,
-          };
-        } else {
-          newScores.push({
-            subject,
-            internal: marks.internal,
-            exam: marks.exam,
-            total,
-            grade,
-          });
-        }
-
-        // Calculate overall average
-        const avgScore = Math.round(newScores.reduce((acc, curr) => acc + curr.total, 0) / newScores.length);
-        let overallGrade = "A";
-        if (avgScore >= 90) overallGrade = "A+";
-        else if (avgScore >= 75) overallGrade = "A";
-        else if (avgScore >= 60) overallGrade = "B";
-
-        return {
-          ...s,
-          academicScores: newScores,
-          overallGradeOrCGPA: currentInstitution.type === "COLLEGE" ? `${(avgScore / 10).toFixed(1)} CGPA` : overallGrade,
-        };
-      })
+      prev.map((s) => (s.id === studentId ? applyScoreToStudent(s, subject, marks) : s))
     );
 
-    // Audit log
     const auditRecord: SecurityAuditRecord = {
       id: `AUD-${Math.floor(10000 + Math.random() * 90000)}`,
       institutionId: currentInstitution.id,
@@ -1326,6 +1363,193 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
       status: "SUCCESS",
     };
     setAuditLogs((prev) => [auditRecord, ...prev]);
+  };
+
+  const submitClassSubjectMarks = (data: {
+    className: string;
+    subject: string;
+    facultyId: string;
+    facultyName: string;
+    examTerm: string;
+    entries: Array<{ studentId: string; internal: number; exam: number }>;
+  }): SubjectMarksSubmission => {
+    const entryMap = new Map(data.entries.map((entry) => [entry.studentId, entry]));
+
+    setStudents((prev) =>
+      prev.map((student) => {
+        const entry = entryMap.get(student.id);
+        if (!entry) return student;
+        return applyScoreToStudent(student, data.subject, {
+          internal: entry.internal,
+          exam: entry.exam,
+        });
+      })
+    );
+
+    const nowStamp = new Date().toISOString().replace("T", " ").slice(0, 16);
+    const existing = subjectMarksSubmissions.find(
+      (sub) =>
+        sub.institutionId === currentInstitution.id &&
+        sub.className === data.className &&
+        sub.subject.toLowerCase() === data.subject.toLowerCase() &&
+        sub.examTerm === data.examTerm
+    );
+
+    const submissionRecord: SubjectMarksSubmission = {
+      id: existing?.id || `SUBM-${Date.now()}`,
+      institutionId: currentInstitution.id,
+      className: data.className,
+      subject: data.subject,
+      facultyId: data.facultyId,
+      facultyName: data.facultyName,
+      examTerm: data.examTerm,
+      submittedAt: nowStamp,
+      studentsGradedCount: data.entries.length,
+      status: "SUBMITTED",
+    };
+
+    const nextSubmissions = existing
+      ? subjectMarksSubmissions.map((s) => (s.id === existing.id ? submissionRecord : s))
+      : [submissionRecord, ...subjectMarksSubmissions];
+    setSubjectMarksSubmissions(nextSubmissions);
+
+    const targetClass = classes.find(
+      (cls) => cls.institutionId === currentInstitution.id && cls.name === data.className
+    );
+    if (targetClass) {
+      const submittedSubjectsForClass = new Set(
+        nextSubmissions
+          .filter(
+            (sub) =>
+              sub.institutionId === currentInstitution.id &&
+              sub.className === data.className &&
+              sub.examTerm === data.examTerm
+          )
+          .map((sub) => sub.subject.toLowerCase())
+      );
+      const allSubjectsSubmitted = targetClass.subjects.every((sub) =>
+        submittedSubjectsForClass.has(sub.toLowerCase())
+      );
+      if (allSubjectsSubmitted) {
+        setClassResultDeclarations((prev) => {
+          const idx = prev.findIndex(
+            (decl) => decl.institutionId === currentInstitution.id && decl.className === data.className
+          );
+          if (idx >= 0 && prev[idx].status === "DECLARED") return prev;
+          if (idx >= 0) {
+            return prev.map((decl, i) =>
+              i === idx ? { ...decl, status: "READY_TO_DECLARE" } : decl
+            );
+          }
+          return [
+            {
+              id: `DECL-${Date.now()}`,
+              institutionId: currentInstitution.id,
+              className: data.className,
+              examTerm: data.examTerm,
+              declarationDate: new Date().toISOString().slice(0, 10),
+              status: "READY_TO_DECLARE",
+              announcementNote: "All subject teachers have submitted marks. Ready for official declaration.",
+            },
+            ...prev,
+          ];
+        });
+      }
+    }
+
+    setAuditLogs((prev) => [
+      {
+        id: `AUD-${Math.floor(10000 + Math.random() * 90000)}`,
+        institutionId: currentInstitution.id,
+        timestamp: new Date().toISOString().replace("T", " ").slice(0, 19),
+        actor: `${data.facultyName} (${data.facultyId})`,
+        role: "FACULTY",
+        action: "CLASS_SUBJECT_MARKS_SUBMITTED",
+        targetResource: `${data.className} • ${data.subject} (${data.entries.length} students)`,
+        ipAddress: "127.0.0.1",
+        status: "SUCCESS",
+      },
+      ...prev,
+    ]);
+
+    return submissionRecord;
+  };
+
+  const announceClassResultDeclaration = (data: {
+    className: string;
+    examTerm: string;
+    declarationDate: string;
+    declareNow: boolean;
+    announcementNote?: string;
+  }): ClassResultDeclaration => {
+    const existing = classResultDeclarations.find(
+      (decl) => decl.institutionId === currentInstitution.id && decl.className === data.className
+    );
+    const nowStamp = new Date().toISOString().replace("T", " ").slice(0, 16);
+    const declaration: ClassResultDeclaration = {
+      id: existing?.id || `DECL-${Date.now()}`,
+      institutionId: currentInstitution.id,
+      className: data.className,
+      examTerm: data.examTerm,
+      declarationDate: data.declarationDate,
+      status: data.declareNow ? "DECLARED" : existing?.status === "READY_TO_DECLARE" ? "READY_TO_DECLARE" : "PENDING_TEACHERS",
+      declaredBy: data.declareNow ? currentUser?.fullName || "Principal / Exam Controller" : existing?.declaredBy,
+      declaredAt: data.declareNow ? nowStamp : existing?.declaredAt,
+      announcementNote:
+        data.announcementNote?.trim() ||
+        (data.declareNow
+          ? `Official ${data.examTerm} results declared for ${data.className}.`
+          : `Result declaration scheduled for ${data.declarationDate}.`),
+    };
+
+    setClassResultDeclarations((prev) =>
+      existing
+        ? prev.map((item) => (item.id === existing.id ? declaration : item))
+        : [declaration, ...prev]
+    );
+
+    const formattedAnnDate = new Date(`${data.declarationDate}T00:00:00`).toLocaleDateString("en-GB", {
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+    });
+    const newAnnouncement = data.declareNow
+      ? `Results Declared (${data.className} • ${data.examTerm}): Official marks published on ${formattedAnnDate}. Check Student Desk & Academic Passport.`
+      : `Result Declaration Date Announced (${data.className} • ${data.examTerm}): Results will be declared on ${formattedAnnDate}.`;
+
+    setInstitutions((prev) =>
+      prev.map((ins) =>
+        ins.id === currentInstitution.id
+          ? {
+              ...ins,
+              website: {
+                ...ins.website,
+                announcements: [
+                  newAnnouncement,
+                  ...ins.website.announcements.filter((a) => !a.includes(`(${data.className} • ${data.examTerm})`)),
+                ],
+              },
+            }
+          : ins
+      )
+    );
+
+    setAuditLogs((prev) => [
+      {
+        id: `AUD-${Math.floor(10000 + Math.random() * 90000)}`,
+        institutionId: currentInstitution.id,
+        timestamp: new Date().toISOString().replace("T", " ").slice(0, 19),
+        actor: currentUser?.fullName || "Principal / Exam Controller",
+        role: "INSTITUTION_ADMIN",
+        action: data.declareNow ? "CLASS_RESULTS_DECLARED" : "RESULT_DECLARATION_DATE_ANNOUNCED",
+        targetResource: `${data.className} (${data.examTerm}) — Date: ${data.declarationDate}`,
+        ipAddress: "127.0.0.1",
+        status: "SUCCESS",
+      },
+      ...prev,
+    ]);
+
+    return declaration;
   };
 
   return (
@@ -1378,6 +1602,10 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
         assignTimetableSlot,
         deleteTimetableSlot,
         uploadStudentMarks,
+        subjectMarksSubmissions,
+        classResultDeclarations,
+        submitClassSubjectMarks,
+        announceClassResultDeclaration,
         updateInstitutionModules,
         updateInstitutionDetails: (data: Partial<Institution>) => {
           setInstitutions((prev) =>

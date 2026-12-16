@@ -27,6 +27,7 @@ import { StudentAdmissionModal } from "./student-admission-modal";
 import { CreateClassModal } from "./create-class-modal";
 import { UploadMarksModal } from "./upload-marks-modal";
 import { FacultyScheduleManager } from "./faculty-schedule-manager";
+import { ResultDeclarationPanel } from "./result-declaration-panel";
 
 export function AcademicManagementView({
   onNavigateToPassport,
@@ -506,18 +507,12 @@ export function AcademicManagementView({
                 onClick={() => setIsUploadMarksModalOpen(true)}
                 className="px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs flex items-center gap-1.5 transition shadow-lg shadow-indigo-600/30"
               >
-                <FileSpreadsheet className="w-3.5 h-3.5" /> Upload & Grade Marks
-              </button>
-              <button
-                onClick={() => {
-                  alert(`Publishing signed, cryptographically stamped report cards for ${currentInstitution.name} (${institutionStudents.length} learners). Transcripts synchronized to Academic Passports.`);
-                }}
-                className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-medium text-xs flex items-center gap-1.5 border border-slate-700 transition"
-              >
-                <Award className="w-3.5 h-3.5 text-emerald-400" /> Publish Transcripts
+                <FileSpreadsheet className="w-3.5 h-3.5" /> Upload Single Student Marks
               </button>
             </div>
           </div>
+
+          <ResultDeclarationPanel />
 
           <div className="space-y-6">
             {institutionStudents.map((stu) => (

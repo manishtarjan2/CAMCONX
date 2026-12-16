@@ -12,6 +12,8 @@ import {
   SecurityAuditRecord,
   CampusClass,
   TimetableSlot,
+  SubjectMarksSubmission,
+  ClassResultDeclaration,
 } from '@/types/campus';
 
 export const INITIAL_INSTITUTIONS: Institution[] = [
@@ -873,5 +875,44 @@ export const INITIAL_TIMETABLE_SLOTS: TimetableSlot[] = [
     facultyName: "Dr. Arvind Raghavan",
     room: "AI Lab 3",
     type: "Lecture",
+  },
+];
+
+export const INITIAL_MARKS_SUBMISSIONS: SubjectMarksSubmission[] = [
+  {
+    id: "SUBM-001",
+    institutionId: "CAM-INS-000001",
+    className: "Class 10 - Section A",
+    subject: "Mathematics",
+    facultyId: "CAM-FAC-00001002",
+    facultyName: "Mrs. Meenakshi Sundaram",
+    examTerm: "Term 1 / Mid-Term 2026",
+    submittedAt: "2026-12-16 14:30",
+    studentsGradedCount: 2,
+    status: "SUBMITTED",
+  },
+  {
+    id: "SUBM-002",
+    institutionId: "CAM-INS-000001",
+    className: "Class 10 - Section A",
+    subject: "Science",
+    facultyId: "CAM-FAC-00001004",
+    facultyName: "Dr. Vikram Seth",
+    examTerm: "Term 1 / Mid-Term 2026",
+    submittedAt: "2026-12-16 16:10",
+    studentsGradedCount: 2,
+    status: "SUBMITTED",
+  },
+];
+
+export const INITIAL_RESULT_DECLARATIONS: ClassResultDeclaration[] = [
+  {
+    id: "DECL-001",
+    institutionId: "CAM-INS-000001",
+    className: "Class 10 - Section A",
+    examTerm: "Term 1 / Mid-Term 2026",
+    declarationDate: "2026-12-22",
+    status: "PENDING_TEACHERS",
+    announcementNote: "Term 1 results will be declared after all subject teachers submit marks.",
   },
 ];

@@ -48,6 +48,8 @@ export function StudentPortalView({
     libraryBooks,
     libraryLoans,
     timetableSlots,
+    classResultDeclarations,
+    subjectMarksSubmissions,
     createLibraryFineInvoice,
   } = usePlatform();
   const [activeSubTab, setActiveSubTab] = useState<
@@ -116,6 +118,16 @@ export function StudentPortalView({
   const upcomingExams = getStudentUpcomingExams(isCollege);
   const announcements = currentInstitution.website.announcements || [];
   const attendanceEligible = student.attendancePercentage >= 75;
+  const studentResultDeclaration = classResultDeclarations.find(
+    (d) =>
+      d.institutionId === student.currentInstitutionId &&
+      d.className === student.currentProgramOrClass
+  );
+  const studentClassSubmittedCount = subjectMarksSubmissions.filter(
+    (s) =>
+      s.institutionId === student.currentInstitutionId &&
+      s.className === student.currentProgramOrClass
+  ).length;
 
   const downloadStudentQrCode = () => {
     const svg = studentQrCodeRef.current;
@@ -494,8 +506,27 @@ export function StudentPortalView({
             <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-3">
               <h3 className="text-sm font-bold text-white flex items-center gap-1.5">
                 <Clock className="w-4 h-4 text-indigo-400" />
-                Upcoming Exam & Assessment Datesheet
+                Upcoming Exam & Result Declaration
               </h3>
+              {studentResultDeclaration && (
+                <div
+                  className={`p-3 rounded-xl border text-xs ${
+                    studentResultDeclaration.status === "DECLARED"
+                      ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-300"
+                      : "bg-indigo-500/10 border-indigo-500/20 text-indigo-300"
+                  }`}
+                >
+                  <div className="font-bold">
+                    {studentResultDeclaration.status === "DECLARED"
+                      ? `Results Declared (${studentResultDeclaration.examTerm}) — ${studentResultDeclaration.declarationDate}`
+                      : `Result Declaration Date: ${studentResultDeclaration.declarationDate}`}
+                  </div>
+                  <div className="text-[11px] opacity-90 mt-0.5">
+                    {studentResultDeclaration.announcementNote ||
+                      `${studentClassSubmittedCount} subject(s) submitted by faculty so far.`}
+                  </div>
+                </div>
+              )}
               <div className="space-y-2.5">
                 {upcomingExams.map((exam, idx) => (
                   <div
@@ -526,6 +557,33 @@ export function StudentPortalView({
       {activeSubTab === "ACADEMICS" && (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <div className="lg:col-span-2 space-y-4">
+            {studentResultDeclaration && (
+              <div
+                className={`p-4 rounded-2xl border text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2 ${
+                  studentResultDeclaration.status === "DECLARED"
+                    ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-300"
+                    : "bg-indigo-500/10 border-indigo-500/20 text-indigo-300"
+                }`}
+              >
+                <div>
+                  <div className="font-bold text-sm">
+                    {studentResultDeclaration.status === "DECLARED"
+                      ? `Official ${studentResultDeclaration.examTerm} Results Declared`
+                      : `Scheduled Result Declaration: ${studentResultDeclaration.declarationDate}`}
+                  </div>
+                  <div className="opacity-90 mt-0.5">
+                    {studentResultDeclaration.announcementNote ||
+                      `${studentClassSubmittedCount} subject marks submitted by faculty.`}
+                  </div>
+                </div>
+                <span className="px-3 py-1 rounded-full bg-slate-950/60 border border-slate-700 font-mono font-bold shrink-0">
+                  {studentResultDeclaration.status === "DECLARED"
+                    ? `Declared: ${studentResultDeclaration.declarationDate}`
+                    : `Date: ${studentResultDeclaration.declarationDate}`}
+                </span>
+              </div>
+            )}
+
             <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5">
               <h2 className="text-sm font-bold text-white mb-4">Current Term Marks & Assessments</h2>
               <div className="space-y-3">
