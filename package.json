@@ -1,0 +1,15 @@
+{
+  "name": "camconx-root",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "pnpm --parallel --filter \"camconx-*\" dev",
+    "dev:frontend": "pnpm --filter camconx-frontend dev",
+    "dev:backend": "pnpm --filter camconx-backend dev",
+    "build:frontend": "pnpm --filter camconx-frontend build",
+    "build:backend": "pnpm --filter camconx-backend build",
+    "build": "pnpm --recursive build",
+    "lint": "pnpm --filter camconx-frontend lint"
+  },
+  "packageManager": "pnpm@11.11.0"
+}

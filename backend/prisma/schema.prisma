@@ -1,0 +1,410 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+// -------------------------------------------------------------
+// Layer A — Global Platform & Identity (Decoupled from Institution)
+// -------------------------------------------------------------
+
+enum UserRole {
+  SUPER_ADMIN
+  PLATFORM_ADMIN
+  INSTITUTION_ADMIN
+  PRINCIPAL
+  DEAN
+  HOD
+  TEACHER
+  PROFESSOR
+  ACCOUNTANT
+  LIBRARIAN
+  TRANSPORT_MANAGER
+  HOSTEL_MANAGER
+  STUDENT
+  PARENT
+  ALUMNI
+}
+
+enum InstitutionType {
+  SCHOOL
+  COLLEGE
+}
+
+enum InstitutionStatus {
+  PENDING
+  UNDER_REVIEW
+  APPROVED
+  REJECTED
+  SUSPENDED
+  ACTIVE
+}
+
+model User {
+  id               String       @id @default(uuid())
+  camGlobalId      String       @unique // e.g. CAM-ADM-00000001, CAM-STU-00000001
+  email            String       @unique
+  phone            String?      @unique
+  passwordHash     String
+  fullName         String
+  avatarUrl        String?
+  mfaEnabled       Boolean      @default(false)
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+
+  memberships      Membership[]
+  studentProfile   StudentProfile?
+  facultyProfile   FacultyProfile?
+  parentProfile    ParentProfile?
+  auditLogs        AuditLog[]
+
+  @@index([camGlobalId])
+  @@index([email])
+}
+
+// -------------------------------------------------------------
+// Layer B — Multi-Tenant Institution Campus
+// -------------------------------------------------------------
+
+model Tenant {
+  id             String       @id @default(uuid()) // Unique isolated tenant key
+  slug           String       @unique
+  createdAt      DateTime     @default(now())
+  institution    Institution?
+}
+
+model Institution {
+  id                 String             @id // CAM-INS-000001
+  tenantId           String             @unique
+  tenant             Tenant             @relation(fields: [tenantId], references: [id])
+  legalName          String
+  displayName        String
+  type               InstitutionType
+  boardOrAffiliation String
+  establishedYear    Int
+  officialEmail      String
+  officialPhone      String
+  address            String
+  city               String
+  state              String
+  country            String             @default("India")
+  pin                String?
+  subdomain          String             @unique // e.g. dpa.camconx.com
+  customDomain       String?            @unique
+  status             InstitutionStatus  @default(APPROVED)
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+
+  memberships        Membership[]
+  academicYears      AcademicYear[]
+  departments        Department[]
+  classes            SchoolClass[]
+  feeStructures      FeeStructure[]
+  studentFees        StudentFee[]
+  admissions         Admission[]
+  transportRoutes    TransportRoute[]
+  hostelBlocks       HostelBlock[]
+  website            WebsiteConfig?
+
+  @@index([tenantId])
+  @@index([subdomain])
+}
+
+model Membership {
+  id             String       @id @default(uuid())
+  userId         String
+  user           User         @relation(fields: [userId], references: [id])
+  institutionId  String
+  institution    Institution  @relation(fields: [institutionId], references: [id])
+  role           UserRole
+  isActive       Boolean      @default(true)
+  joinedAt       DateTime     @default(now())
+
+  @@unique([userId, institutionId, role])
+  @@index([institutionId])
+  @@index([userId])
+}
+
+// -------------------------------------------------------------
+// Layer C — Decoupled Student Profile & Academic Passport
+// -------------------------------------------------------------
+
+model StudentProfile {
+  id               String       @id @default(uuid())
+  userId           String       @unique
+  user             User         @relation(fields: [userId], references: [id])
+  camStudentId     String       @unique // e.g. CAM-STU-00045821
+  dob              DateTime
+  gender           String
+  bloodGroup       String?
+  currentRollNo    String?
+  enrollments      Enrollment[]
+  attendances      Attendance[]
+  examMarks        ExamMark[]
+  feeInvoices      StudentFee[]
+  passportStages   AcademicPassportStage[]
+  parents          StudentParentLink[]
+
+  @@index([camStudentId])
+}
+
+model StudentParentLink {
+  id               String          @id @default(uuid())
+  studentId        String
+  student          StudentProfile  @relation(fields: [studentId], references: [id])
+  parentId         String
+  parent           ParentProfile   @relation(fields: [parentId], references: [id])
+  relationship     String          // Father, Mother, Guardian
+
+  @@unique([studentId, parentId])
+}
+
+model ParentProfile {
+  id               String              @id @default(uuid())
+  userId           String              @unique
+  user             User                @relation(fields: [userId], references: [id])
+  camParentId      String              @unique // CAM-PAR-00000001
+  occupation       String?
+  students         StudentParentLink[]
+}
+
+model FacultyProfile {
+  id               String              @id @default(uuid())
+  userId           String              @unique
+  user             User                @relation(fields: [userId], references: [id])
+  camFacultyId     String              @unique // CAM-FAC-00000001
+  qualification    String
+  designation      String
+  departmentWing   String
+  weeklyHours      Int                 @default(20)
+}
+
+// -------------------------------------------------------------
+// Academics & Passport Journey
+// -------------------------------------------------------------
+
+model AcademicPassportStage {
+  id                   String          @id @default(uuid())
+  studentId            String
+  student              StudentProfile  @relation(fields: [studentId], references: [id])
+  academicYear         String
+  institutionName      String
+  stageDescription     String          // Class 8, B.Tech CSE Sem 1
+  status               String          // Completed, Current, Transferred
+  gradeOrCGPA          String
+  creditsOrMarks       String
+  transferCertificate  String?
+  tamperProofHash      String?
+  createdAt            DateTime        @default(now())
+
+  @@index([studentId])
+}
+
+model AcademicYear {
+  id             String       @id @default(uuid())
+  institutionId  String
+  institution    Institution  @relation(fields: [institutionId], references: [id])
+  name           String       // "2026-2027"
+  startDate      DateTime
+  endDate        DateTime
+  isCurrent      Boolean      @default(true)
+  enrollments    Enrollment[]
+
+  @@index([institutionId])
+}
+
+model SchoolClass {
+  id             String       @id @default(uuid())
+  institutionId  String
+  institution    Institution  @relation(fields: [institutionId], references: [id])
+  name           String       // Class 10
+  section        String       // Section A
+  enrollments    Enrollment[]
+
+  @@index([institutionId])
+}
+
+model Department {
+  id             String       @id @default(uuid())
+  institutionId  String
+  institution    Institution  @relation(fields: [institutionId], references: [id])
+  name           String       // Computer Science & Engineering
+  code           String       // CSE
+  courses        Course[]
+
+  @@index([institutionId])
+}
+
+model Course {
+  id             String       @id @default(uuid())
+  departmentId   String
+  department     Department   @relation(fields: [departmentId], references: [id])
+  name           String       // B.Tech CSE
+  code           String
+  durationYears  Int          @default(4)
+  semesters      Int          @default(8)
+  enrollments    Enrollment[]
+}
+
+enum EnrollmentStatus {
+  ACTIVE
+  TRANSFERRED
+  COMPLETED
+  ARCHIVED
+}
+
+model Enrollment {
+  id               String            @id @default(uuid())
+  studentId        String
+  student          StudentProfile    @relation(fields: [studentId], references: [id])
+  institutionId    String
+  academicYearId   String
+  academicYear     AcademicYear      @relation(fields: [academicYearId], references: [id])
+  schoolClassId    String?
+  schoolClass      SchoolClass?      @relation(fields: [schoolClassId], references: [id])
+  courseId         String?
+  course           Course?           @relation(fields: [courseId], references: [id])
+  semester         Int?
+  status           EnrollmentStatus  @default(ACTIVE)
+  startDate        DateTime          @default(now())
+  endDate          DateTime?
+
+  @@index([studentId])
+  @@index([institutionId])
+}
+
+// -------------------------------------------------------------
+// Live Operations: Attendance, Exams, Fees, Transport, Hostel
+// -------------------------------------------------------------
+
+model Attendance {
+  id               String          @id @default(uuid())
+  studentId        String
+  student          StudentProfile  @relation(fields: [studentId], references: [id])
+  date             DateTime
+  subject          String
+  status           String          // Present, Absent, Late
+  markedByUserId   String
+
+  @@index([studentId, date])
+}
+
+model ExamMark {
+  id               String          @id @default(uuid())
+  studentId        String
+  student          StudentProfile  @relation(fields: [studentId], references: [id])
+  examTitle        String
+  subject          String
+  internalScore    Float
+  examScore        Float
+  totalScore       Float
+  grade            String
+
+  @@index([studentId])
+}
+
+enum FeeStatus {
+  PAID
+  PARTIAL
+  OVERDUE
+}
+
+model FeeStructure {
+  id             String       @id @default(uuid())
+  institutionId  String
+  institution    Institution  @relation(fields: [institutionId], references: [id])
+  title          String
+  amount         Float
+  dueDate        DateTime
+}
+
+model StudentFee {
+  id               String          @id @default(uuid())
+  institutionId    String
+  institution      Institution     @relation(fields: [institutionId], references: [id])
+  studentId        String
+  student          StudentProfile  @relation(fields: [studentId], references: [id])
+  title            String
+  amount           Float
+  dueDate          DateTime
+  paidDate         DateTime?
+  status           FeeStatus       @default(OVERDUE)
+  receiptNumber    String?         @unique
+  paymentMode      String?
+
+  @@index([institutionId])
+  @@index([studentId])
+}
+
+model Admission {
+  id             String       @id @default(uuid())
+  institutionId  String
+  institution    Institution  @relation(fields: [institutionId], references: [id])
+  applicantName  String
+  guardianName   String
+  phone          String
+  email          String
+  targetProgram  String
+  stage          String       // INQUIRY, VERIFIED, TESTED, OFFERED, ENROLLED
+  entranceScore  String?
+  appliedAt      DateTime     @default(now())
+
+  @@index([institutionId])
+}
+
+model TransportRoute {
+  id             String       @id @default(uuid())
+  institutionId  String
+  institution    Institution  @relation(fields: [institutionId], references: [id])
+  routeNumber    String
+  routeName      String
+  vehicleNumber  String
+  driverName     String
+  driverPhone    String
+  capacity       Int
+  allocated      Int          @default(0)
+  stops          String[]     // Postgres array
+}
+
+model HostelBlock {
+  id             String       @id @default(uuid())
+  institutionId  String
+  institution    Institution  @relation(fields: [institutionId], references: [id])
+  name           String
+  type           String       // Boys, Girls
+  wardenName     String
+  wardenPhone    String
+  totalRooms     Int
+  totalBeds      Int
+  allocatedBeds  Int          @default(0)
+  monthlyFee     Float
+}
+
+model WebsiteConfig {
+  id             String       @id @default(uuid())
+  institutionId  String       @unique
+  institution    Institution  @relation(fields: [institutionId], references: [id])
+  heroTitle      String
+  heroSubtitle   String
+  announcements  String[]
+  isPublished    Boolean      @default(true)
+}
+
+model AuditLog {
+  id             String       @id @default(uuid())
+  userId         String
+  user           User         @relation(fields: [userId], references: [id])
+  institutionId  String?
+  action         String
+  resource       String
+  oldValue       String?
+  newValue       String?
+  ipAddress      String?
+  timestamp      DateTime     @default(now())
+
+  @@index([institutionId])
+  @@index([userId])
+}
