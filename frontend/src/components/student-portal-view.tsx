@@ -1,32 +1,36 @@
 "use client";
 
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { usePlatform } from "@/context/platform-context";
 import { QRCodeSVG } from "qrcode.react";
 import {
-  GraduationCap,
   ShieldCheck,
   Calendar,
   Clock,
   BookOpen,
-  Award,
   CheckCircle2,
   AlertCircle,
-  FileText,
   CreditCard,
   ArrowRight,
-  TrendingUp,
   Download,
-  ExternalLink,
-  Briefcase,
   Bus,
   Home,
   Check,
-  Sparkles,
   UploadCloud,
+  Bell,
+  LayoutDashboard,
+  MapPin,
 } from "lucide-react";
 import confetti from "canvas-confetti";
 import { calculateLibraryFine } from "@/lib/library";
+import {
+  buildStudentWeekDays,
+  formatTodayBanner,
+  getDefaultWeekdayKey,
+  getStudentScheduleForDay,
+  getStudentUpcomingExams,
+  WeekdayKey,
+} from "@/lib/student-schedule";
 
 export function StudentPortalView({
   onNavigateTab,
@@ -43,16 +47,22 @@ export function StudentPortalView({
     fees,
     libraryBooks,
     libraryLoans,
-    transportRoutes,
-    hostelBlocks,
     createLibraryFineInvoice,
   } = usePlatform();
   const [activeSubTab, setActiveSubTab] = useState<
-    "ACADEMICS" | "TIMETABLE" | "HOMEWORK" | "FACILITIES" | "FINANCES"
-  >("ACADEMICS");
+    "OVERVIEW" | "ACADEMICS" | "TIMETABLE" | "HOMEWORK" | "FACILITIES" | "FINANCES"
+  >("OVERVIEW");
+  const [now, setNow] = useState<Date>(() => new Date());
+  const [selectedDayKey, setSelectedDayKey] = useState<WeekdayKey>(() => getDefaultWeekdayKey(new Date()));
+  const [homeworkFilter, setHomeworkFilter] = useState<"ALL" | "PENDING" | "SUBMITTED">("ALL");
+  const [submissionMessage, setSubmissionMessage] = useState<string | null>(null);
   const [submittedAssignments, setSubmittedAssignments] = useState<Record<string, boolean>>({});
-  const [selectedUploadAsg, setSelectedUploadAsg] = useState<string | null>(null);
   const studentQrCodeRef = useRef<SVGSVGElement>(null);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(new Date()), 60000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   const student = students.find((s) => s.id === activeStudentId) || students[0];
   const passport = student.academicPassport;
@@ -60,8 +70,43 @@ export function StudentPortalView({
   const modules = currentInstitution.modules;
 
   const studentAssignments = assignments;
+  const submittedCount = studentAssignments.filter((a) => submittedAssignments[a.id]).length;
+  const pendingAssignments = studentAssignments.filter((a) => !submittedAssignments[a.id]);
+  const filteredAssignments = studentAssignments.filter((a) => {
+    if (homeworkFilter === "PENDING") return !submittedAssignments[a.id];
+    if (homeworkFilter === "SUBMITTED") return Boolean(submittedAssignments[a.id]);
+    return true;
+  });
+
   const studentFees = fees.filter((f) => f.studentId === student.id);
   const studentLibraryLoans = libraryLoans.filter((loan) => loan.studentId === student.id);
+
+  const todayBanner = formatTodayBanner(now);
+  const weekDays = buildStudentWeekDays(now);
+  const selectedDay = weekDays.find((d) => d.key === selectedDayKey) || weekDays[0];
+  const selectedDayRelation: "past" | "today" | "future" = selectedDay.isToday
+    ? "today"
+    : selectedDay.isPast
+    ? "past"
+    : "future";
+  const selectedDaySchedule = getStudentScheduleForDay(
+    selectedDay.key,
+    isCollege,
+    selectedDayRelation,
+    now
+  );
+
+  const todayKey = getDefaultWeekdayKey(now);
+  const todayDayInfo = weekDays.find((d) => d.key === todayKey) || weekDays[0];
+  const todaySchedule = getStudentScheduleForDay(
+    todayDayInfo.key,
+    isCollege,
+    todayDayInfo.isToday ? "today" : "future",
+    now
+  );
+  const upcomingExams = getStudentUpcomingExams(isCollege);
+  const announcements = currentInstitution.website.announcements || [];
+  const attendanceEligible = student.attendancePercentage >= 75;
 
   const downloadStudentQrCode = () => {
     const svg = studentQrCodeRef.current;
@@ -79,13 +124,6 @@ export function StudentPortalView({
     link.remove();
     window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 1000);
   };
-
-  const studentSchedule = [
-    { time: "08:30 - 09:15 AM", subject: isCollege ? "Distributed Cloud Architectures" : "Mathematics (Linear Algebra)", faculty: "Prof. Rajeshwar Sen", room: "Hall B-204", status: "Completed" },
-    { time: "09:20 - 10:05 AM", subject: isCollege ? "Deep Neural Networks & Computer Vision" : "Advanced Physics (Optics)", faculty: "Dr. Arvind Raghavan", room: "AI Lab 3", status: "Ongoing" },
-    { time: "10:20 - 11:05 AM", subject: isCollege ? "Advanced Database Internals" : "Chemistry (Organic)", faculty: "Mrs. Meenakshi S.", room: "Science Wing 101", status: "Upcoming" },
-    { time: "11:15 - 12:00 PM", subject: isCollege ? "Compiler Engineering & Lexing" : "English Literature", faculty: "Dr. Arvind Raghavan", room: "Hall B-204", status: "Upcoming" },
-  ];
 
   return (
     <div className="space-y-6 animate-fadeIn">
@@ -158,7 +196,12 @@ export function StudentPortalView({
         {/* Essential Student Status Strip - Only what student needs */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mt-6 pt-5 border-t border-slate-800/80">
           <div className="bg-slate-950/60 p-3 rounded-xl border border-slate-800/80">
-            <div className="text-[11px] text-slate-400">Attendance Rate</div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] text-slate-400">Attendance Rate</span>
+              <span className={`text-[10px] px-1.5 py-0.5 rounded font-semibold ${attendanceEligible ? "bg-emerald-500/10 text-emerald-400" : "bg-amber-500/10 text-amber-400"}`}>
+                {attendanceEligible ? "Eligible (≥75%)" : "Below 75%"}
+              </span>
+            </div>
             <div className="text-xl font-black text-emerald-400 mt-0.5">
               {student.attendancePercentage}%
             </div>
@@ -173,26 +216,44 @@ export function StudentPortalView({
             <div className="text-[10px] text-slate-500">Term Ranking: Top 5%</div>
           </div>
 
-          <div className="bg-slate-950/60 p-3 rounded-xl border border-slate-800/80">
+          <button
+            type="button"
+            onClick={() => setActiveSubTab("FINANCES")}
+            className="text-left bg-slate-950/60 p-3 rounded-xl border border-slate-800/80 hover:border-indigo-500/40 transition"
+          >
             <div className="text-[11px] text-slate-400">Pending Dues</div>
             <div className={`text-xl font-black mt-0.5 ${student.feeDueAmount > 0 ? "text-amber-400" : "text-emerald-400"}`}>
               {student.feeDueAmount > 0 ? `₹${student.feeDueAmount.toLocaleString()}` : "Fully Cleared"}
             </div>
             <div className="text-[10px] text-slate-500">{student.feeStatus}</div>
-          </div>
+          </button>
 
-          <div className="bg-slate-950/60 p-3 rounded-xl border border-slate-800/80">
+          <button
+            type="button"
+            onClick={() => setActiveSubTab("HOMEWORK")}
+            className="text-left bg-slate-950/60 p-3 rounded-xl border border-slate-800/80 hover:border-indigo-500/40 transition"
+          >
             <div className="text-[11px] text-slate-400">Homework Submissions</div>
             <div className="text-xl font-black text-sky-400 mt-0.5">
-              {studentAssignments.length} Assigned
+              {pendingAssignments.length > 0 ? `${pendingAssignments.length} Pending` : "All Submitted"}
             </div>
-            <div className="text-[10px] text-slate-500">2 Due this week</div>
-          </div>
+            <div className="text-[10px] text-slate-500">
+              {submittedCount} of {studentAssignments.length} Submitted
+            </div>
+          </button>
         </div>
       </div>
 
       {/* Student Sub-Tabs - Clean & Focused on Student Needs */}
       <div className="flex items-center gap-2 bg-slate-900 p-1.5 rounded-xl border border-slate-800 overflow-x-auto">
+        <button
+          onClick={() => setActiveSubTab("OVERVIEW")}
+          className={`px-3 py-1.5 rounded-lg text-xs font-semibold shrink-0 transition flex items-center gap-1.5 ${
+            activeSubTab === "OVERVIEW" ? "bg-indigo-600 text-white shadow" : "text-slate-400 hover:text-white"
+          }`}
+        >
+          <LayoutDashboard className="w-3.5 h-3.5" /> Dashboard Overview
+        </button>
         <button
           onClick={() => setActiveSubTab("ACADEMICS")}
           className={`px-3 py-1.5 rounded-lg text-xs font-semibold shrink-0 transition ${
@@ -203,11 +264,11 @@ export function StudentPortalView({
         </button>
         <button
           onClick={() => setActiveSubTab("TIMETABLE")}
-          className={`px-3 py-1.5 rounded-lg text-xs font-semibold shrink-0 transition ${
+          className={`px-3 py-1.5 rounded-lg text-xs font-semibold shrink-0 transition flex items-center gap-1.5 ${
             activeSubTab === "TIMETABLE" ? "bg-indigo-600 text-white shadow" : "text-slate-400 hover:text-white"
           }`}
         >
-          Class Timetable
+          <Calendar className="w-3.5 h-3.5" /> Class Timetable
         </button>
         <button
           onClick={() => setActiveSubTab("HOMEWORK")}
@@ -215,7 +276,7 @@ export function StudentPortalView({
             activeSubTab === "HOMEWORK" ? "bg-indigo-600 text-white shadow" : "text-slate-400 hover:text-white"
           }`}
         >
-          Homework & Assignments
+          Homework & Assignments ({pendingAssignments.length})
         </button>
         <button
           onClick={() => setActiveSubTab("FACILITIES")}
@@ -234,6 +295,223 @@ export function StudentPortalView({
           Fee Invoices & Receipts
         </button>
       </div>
+
+      {/* SUBTAB: Student Dashboard Overview */}
+      {activeSubTab === "OVERVIEW" && (
+        <div className="space-y-6">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            {/* Today's Timetable Preview */}
+            <div className="lg:col-span-2 bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-sm font-bold text-white flex items-center gap-2">
+                    <Calendar className="w-4 h-4 text-indigo-400" />
+                    Today&apos;s Class Schedule
+                  </h2>
+                  <p className="text-xs text-slate-400 mt-0.5">
+                    {todayBanner.isWeekendSunday
+                      ? `Today is ${todayBanner.fullLabel} (Weekend) • Showing Monday preview (${todayDayInfo.fullLabel})`
+                      : `${todayBanner.fullLabel} • ${todaySchedule.length} scheduled periods`}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setActiveSubTab("TIMETABLE")}
+                  className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold flex items-center gap-1 self-start sm:self-auto transition"
+                >
+                  Full Timetable <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+
+              <div className="space-y-2.5">
+                {todaySchedule.map((item) => (
+                  <div
+                    key={item.periodNo}
+                    className="p-3.5 rounded-xl bg-slate-950/60 border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className="w-9 h-9 rounded-xl bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 flex items-center justify-center font-bold text-xs shrink-0">
+                        {item.periodNo}
+                      </div>
+                      <div>
+                        <div className="font-bold text-sm text-white">{item.subject}</div>
+                        <div className="text-xs text-slate-400 flex flex-wrap items-center gap-2 mt-0.5">
+                          <span className="text-indigo-400 font-medium">{todayDayInfo.shortDay}, {todayDayInfo.formattedDate}</span>
+                          <span>•</span>
+                          <span>{item.time}</span>
+                          <span>•</span>
+                          <span>{item.faculty}</span>
+                          <span>•</span>
+                          <span>{item.room}</span>
+                        </div>
+                      </div>
+                    </div>
+                    <span
+                      className={`text-[11px] px-2.5 py-1 rounded-full font-semibold self-start sm:self-auto ${
+                        item.status === "Completed"
+                          ? "bg-slate-800 text-slate-400"
+                          : item.status === "Ongoing"
+                          ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
+                          : "bg-indigo-500/10 text-indigo-300"
+                      }`}
+                    >
+                      {item.status}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Attendance Tracker & Quick Actions */}
+            <div className="space-y-4">
+              <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-3">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-sm font-bold text-white flex items-center gap-1.5">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                    Attendance & Roll-Call
+                  </h3>
+                  <span className="text-xs font-bold text-emerald-400">
+                    {student.attendancePercentage}%
+                  </span>
+                </div>
+
+                <div>
+                  <div className="w-full h-2 rounded-full bg-slate-800 overflow-hidden">
+                    <div
+                      className={`h-full rounded-full ${attendanceEligible ? "bg-emerald-500" : "bg-amber-500"}`}
+                      style={{ width: `${Math.min(100, student.attendancePercentage)}%` }}
+                    />
+                  </div>
+                  <div className="flex justify-between text-[10px] text-slate-400 mt-1.5">
+                    <span>{student.attendanceSummary.presentDays} Present / {student.attendanceSummary.totalDays} Total Days</span>
+                    <span>Min Req: 75%</span>
+                  </div>
+                </div>
+
+                <div className="pt-2 border-t border-slate-800 space-y-2">
+                  <div className="text-[11px] font-semibold text-slate-300">Recent Attendance Log</div>
+                  {student.attendanceSummary.recentTimeline.slice(0, 4).map((entry, idx) => (
+                    <div key={idx} className="flex items-center justify-between text-xs py-1">
+                      <div className="min-w-0 pr-2">
+                        <div className="text-slate-200 font-medium truncate">{entry.subject}</div>
+                        <div className="text-[10px] text-slate-400">{entry.date}</div>
+                      </div>
+                      <span
+                        className={`text-[10px] px-2 py-0.5 rounded font-semibold shrink-0 ${
+                          entry.status === "Present"
+                            ? "bg-emerald-500/15 text-emerald-400"
+                            : entry.status === "Late"
+                            ? "bg-amber-500/15 text-amber-400"
+                            : "bg-rose-500/15 text-rose-400"
+                        }`}
+                      >
+                        {entry.status}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Campus Notices */}
+              <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-3">
+                <h3 className="text-sm font-bold text-white flex items-center gap-1.5">
+                  <Bell className="w-4 h-4 text-amber-400" />
+                  Campus Announcements
+                </h3>
+                <div className="space-y-2">
+                  {announcements.length === 0 ? (
+                    <p className="text-xs text-slate-400">No new announcements posted.</p>
+                  ) : (
+                    announcements.map((notice, idx) => (
+                      <div
+                        key={idx}
+                        className="p-2.5 rounded-xl bg-slate-950/60 border border-slate-800 text-xs text-slate-300 leading-relaxed"
+                      >
+                        {notice}
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Pending Homework + Upcoming Exams */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-3">
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-bold text-white flex items-center gap-1.5">
+                  <AlertCircle className="w-4 h-4 text-sky-400" />
+                  Pending Homework & Deadlines
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setActiveSubTab("HOMEWORK")}
+                  className="text-xs font-semibold text-indigo-400 hover:text-indigo-300 flex items-center gap-1"
+                >
+                  View All <ArrowRight className="w-3 h-3" />
+                </button>
+              </div>
+              {pendingAssignments.length === 0 ? (
+                <div className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-xs text-emerald-400 font-medium">
+                  All assigned homework is submitted. Great work!
+                </div>
+              ) : (
+                <div className="space-y-2.5">
+                  {pendingAssignments.slice(0, 3).map((a) => (
+                    <div
+                      key={a.id}
+                      className="p-3 rounded-xl bg-slate-950/60 border border-slate-800 flex items-center justify-between gap-3"
+                    >
+                      <div className="min-w-0">
+                        <div className="text-xs font-bold text-white truncate">{a.title}</div>
+                        <div className="text-[11px] text-slate-400 mt-0.5">
+                          {a.subject} • Due: {a.dueDate}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setActiveSubTab("HOMEWORK")}
+                        className="px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-[11px] font-semibold shrink-0"
+                      >
+                        Submit
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-3">
+              <h3 className="text-sm font-bold text-white flex items-center gap-1.5">
+                <Clock className="w-4 h-4 text-indigo-400" />
+                Upcoming Exam & Assessment Datesheet
+              </h3>
+              <div className="space-y-2.5">
+                {upcomingExams.map((exam, idx) => (
+                  <div
+                    key={idx}
+                    className="p-3 rounded-xl bg-slate-950/60 border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                  >
+                    <div>
+                      <div className="text-xs font-bold text-white">{exam.subject}</div>
+                      <div className="text-[11px] text-slate-400 mt-0.5">
+                        {exam.dayAndDate} • {exam.time}
+                      </div>
+                    </div>
+                    <div className="text-left sm:text-right">
+                      <span className="text-[10px] px-2 py-0.5 rounded bg-indigo-500/10 text-indigo-400 font-semibold">
+                        {exam.examType}
+                      </span>
+                      <div className="text-[10px] text-slate-400 mt-0.5">{exam.room}</div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* SUBTAB: Academics & Marks */}
       {activeSubTab === "ACADEMICS" && (
@@ -296,28 +574,96 @@ export function StudentPortalView({
 
       {/* SUBTAB: Timetable */}
       {activeSubTab === "TIMETABLE" && (
-        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6">
-          <h2 className="text-base font-bold text-white mb-1">Daily Timetable & Classroom Allocation</h2>
-          <p className="text-xs text-slate-400 mb-4">Classroom venues, subject teachers, and period times.</p>
+        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-5">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <div>
+              <h2 className="text-base font-bold text-white">Daily Timetable & Classroom Allocation</h2>
+              <p className="text-xs text-slate-400 mt-0.5">
+                Classroom venues, subject teachers, day/date schedule, and period times.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="px-3 py-1.5 rounded-xl bg-indigo-500/10 border border-indigo-500/20 text-xs font-semibold text-indigo-400 flex items-center gap-1.5">
+                <Calendar className="w-3.5 h-3.5" />
+                <span>Today: {todayBanner.fullLabel}</span>
+              </div>
+              <div className="px-3 py-1.5 rounded-xl bg-slate-950/60 border border-slate-800 text-xs font-semibold text-slate-300">
+                Viewing: {selectedDay.fullLabel}
+              </div>
+            </div>
+          </div>
+
+          {/* Weekly Day & Date Selector (Mon - Sat) */}
+          <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
+            {weekDays.map((day) => {
+              const isSelected = day.key === selectedDay.key;
+              return (
+                <button
+                  key={day.key}
+                  type="button"
+                  onClick={() => setSelectedDayKey(day.key)}
+                  className={`p-2.5 rounded-xl border text-left transition ${
+                    isSelected
+                      ? "bg-indigo-600 border-indigo-500 text-white shadow"
+                      : "bg-slate-950/60 border-slate-800 text-slate-300 hover:border-slate-700"
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-1">
+                    <span className="text-xs font-bold">{day.dayName}</span>
+                    {day.isToday && (
+                      <span
+                        className={`text-[9px] px-1.5 py-0.5 rounded font-bold uppercase ${
+                          isSelected
+                            ? "bg-white/20 text-white"
+                            : "bg-emerald-500/15 text-emerald-400"
+                        }`}
+                      >
+                        Today
+                      </span>
+                    )}
+                  </div>
+                  <div className={`text-[11px] mt-0.5 ${isSelected ? "text-indigo-100" : "text-slate-400"}`}>
+                    {day.formattedDate}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
 
           <div className="space-y-3">
-            {studentSchedule.map((item, idx) => (
+            {selectedDaySchedule.map((item) => (
               <div
-                key={idx}
-                className="p-4 rounded-xl bg-slate-950/60 border border-slate-800 flex items-center justify-between"
+                key={item.periodNo}
+                className="p-4 rounded-xl bg-slate-950/60 border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
               >
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 flex items-center justify-center font-bold text-xs">
-                    {idx + 1}
+                  <div className="w-10 h-10 rounded-xl bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 flex items-center justify-center font-bold text-xs shrink-0">
+                    {item.periodNo}
                   </div>
                   <div>
-                    <div className="font-bold text-sm text-white">{item.subject}</div>
-                    <div className="text-xs text-slate-400 flex items-center gap-2 mt-0.5">
-                      <span>{item.time}</span>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-bold text-sm text-white">{item.subject}</span>
+                      <span className="text-[10px] px-2 py-0.5 rounded bg-slate-800 text-slate-300 font-semibold">
+                        {item.type}
+                      </span>
+                    </div>
+                    <div className="text-xs text-slate-400 flex flex-wrap items-center gap-2 mt-1">
+                      <span className="inline-flex items-center gap-1 text-indigo-400 font-semibold">
+                        <Calendar className="w-3 h-3" />
+                        {selectedDay.shortDay}, {selectedDay.formattedDate}
+                      </span>
+                      <span>•</span>
+                      <span className="inline-flex items-center gap-1">
+                        <Clock className="w-3 h-3" />
+                        {item.time}
+                      </span>
                       <span>•</span>
                       <span className="text-slate-300 font-medium">{item.faculty}</span>
                       <span>•</span>
-                      <span>{item.room}</span>
+                      <span className="inline-flex items-center gap-1">
+                        <MapPin className="w-3 h-3" />
+                        {item.room}
+                      </span>
                     </div>
                   </div>
                 </div>
@@ -344,49 +690,97 @@ export function StudentPortalView({
       {/* SUBTAB: Homework */}
       {activeSubTab === "HOMEWORK" && (
         <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4">
-          <h2 className="text-base font-bold text-white">Active Homework & Assignments</h2>
-          <div className="space-y-3">
-            {studentAssignments.map((a) => (
-              <div
-                key={a.id}
-                className="p-4 rounded-xl bg-slate-950/60 border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-              >
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="font-bold text-sm text-white">{a.title}</span>
-                    <span className="text-[10px] px-2 py-0.5 rounded bg-indigo-500/10 text-indigo-400 font-mono">
-                      {a.maxMarks} Pts
-                    </span>
-                  </div>
-                  <div className="text-xs text-slate-400 mt-1 flex items-center gap-2">
-                    <span>{a.subject}</span>
-                    <span>•</span>
-                    <span>Due: {a.dueDate}</span>
-                  </div>
-                </div>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 className="text-base font-bold text-white">Active Homework & Assignments</h2>
+              <p className="text-xs text-slate-400 mt-0.5">
+                {pendingAssignments.length} pending • {submittedCount} submitted
+              </p>
+            </div>
+            <div className="flex items-center gap-1.5 bg-slate-950/60 p-1 rounded-xl border border-slate-800 self-start sm:self-auto">
+              {(["ALL", "PENDING", "SUBMITTED"] as const).map((filter) => (
+                <button
+                  key={filter}
+                  type="button"
+                  onClick={() => setHomeworkFilter(filter)}
+                  className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition ${
+                    homeworkFilter === filter
+                      ? "bg-indigo-600 text-white"
+                      : "text-slate-400 hover:text-white"
+                  }`}
+                >
+                  {filter === "ALL" ? "All" : filter === "PENDING" ? "Pending" : "Submitted"}
+                </button>
+              ))}
+            </div>
+          </div>
 
-                <div className="flex items-center gap-2">
-                  {submittedAssignments[a.id] ? (
-                    <span className="px-3.5 py-2 rounded-xl bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-semibold text-xs flex items-center gap-1.5">
-                      <Check className="w-3.5 h-3.5 text-emerald-400" /> Submitted (Grading In-Progress)
-                    </span>
-                  ) : (
-                    <button
-                      onClick={() => {
-                        setSubmittedAssignments((prev) => ({ ...prev, [a.id]: true }));
-                        try {
-                          confetti({ particleCount: 60, spread: 70, origin: { y: 0.6 } });
-                        } catch (e) {}
-                        alert(`Homework "${a.title}" submitted successfully to course faculty! Stored cryptographically in your academic repository.`);
-                      }}
-                      className="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs transition shadow flex items-center gap-1.5"
-                    >
-                      <UploadCloud className="w-3.5 h-3.5" /> Submit Solution PDF
-                    </button>
-                  )}
-                </div>
+          {submissionMessage && (
+            <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-xs text-emerald-400 flex items-center justify-between gap-2">
+              <span className="flex items-center gap-1.5 font-medium">
+                <CheckCircle2 className="w-4 h-4 shrink-0" />
+                {submissionMessage}
+              </span>
+              <button
+                type="button"
+                onClick={() => setSubmissionMessage(null)}
+                className="text-[11px] underline shrink-0"
+              >
+                Dismiss
+              </button>
+            </div>
+          )}
+
+          <div className="space-y-3">
+            {filteredAssignments.length === 0 ? (
+              <div className="p-4 rounded-xl bg-slate-950/60 border border-slate-800 text-xs text-slate-400">
+                No assignments in this category.
               </div>
-            ))}
+            ) : (
+              filteredAssignments.map((a) => (
+                <div
+                  key={a.id}
+                  className="p-4 rounded-xl bg-slate-950/60 border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                >
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="font-bold text-sm text-white">{a.title}</span>
+                      <span className="text-[10px] px-2 py-0.5 rounded bg-indigo-500/10 text-indigo-400 font-mono">
+                        {a.maxMarks} Pts
+                      </span>
+                    </div>
+                    <div className="text-xs text-slate-400 mt-1 flex items-center gap-2">
+                      <span>{a.subject}</span>
+                      <span>•</span>
+                      <span>Due: {a.dueDate}</span>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    {submittedAssignments[a.id] ? (
+                      <span className="px-3.5 py-2 rounded-xl bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-semibold text-xs flex items-center gap-1.5">
+                        <Check className="w-3.5 h-3.5 text-emerald-400" /> Submitted (Grading In-Progress)
+                      </span>
+                    ) : (
+                      <button
+                        onClick={() => {
+                          setSubmittedAssignments((prev) => ({ ...prev, [a.id]: true }));
+                          setSubmissionMessage(
+                            `Homework "${a.title}" submitted to course faculty and logged on ${todayBanner.fullLabel}.`
+                          );
+                          try {
+                            confetti({ particleCount: 60, spread: 70, origin: { y: 0.6 } });
+                          } catch {}
+                        }}
+                        className="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs transition shadow flex items-center gap-1.5"
+                      >
+                        <UploadCloud className="w-3.5 h-3.5" /> Submit Solution PDF
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))
+            )}
           </div>
         </div>
       )}
