@@ -48,8 +48,10 @@ export function StudentPortalView({
     libraryBooks,
     libraryLoans,
     timetableSlots,
+    examSubjectAssignments,
     classResultDeclarations,
     subjectMarksSubmissions,
+    campusNotices,
     createLibraryFineInvoice,
   } = usePlatform();
   const [activeSubTab, setActiveSubTab] = useState<
@@ -72,7 +74,17 @@ export function StudentPortalView({
   const isCollege = currentInstitution.type === "COLLEGE";
   const modules = currentInstitution.modules;
 
-  const studentAssignments = assignments;
+  const classMatchedAssignments = assignments.filter(
+    (a) =>
+      (!a.institutionId || a.institutionId === student.currentInstitutionId) &&
+      a.targetClassOrCourse === student.currentProgramOrClass
+  );
+  const studentAssignments =
+    classMatchedAssignments.length > 0
+      ? classMatchedAssignments
+      : assignments.filter(
+          (a) => !a.institutionId || a.institutionId === student.currentInstitutionId
+        );
   const submittedCount = studentAssignments.filter((a) => submittedAssignments[a.id]).length;
   const pendingAssignments = studentAssignments.filter((a) => !submittedAssignments[a.id]);
   const filteredAssignments = studentAssignments.filter((a) => {
@@ -115,7 +127,33 @@ export function StudentPortalView({
     now,
     studentClassSlots
   );
-  const upcomingExams = getStudentUpcomingExams(isCollege);
+  const assignedExamsForStudent = examSubjectAssignments
+    .filter(
+      (item) =>
+        item.institutionId === student.currentInstitutionId &&
+        item.className === student.currentProgramOrClass
+    )
+    .map((item) => {
+      const parsed = new Date(`${item.examDate}T00:00:00`);
+      const dayAndDate = Number.isNaN(parsed.getTime())
+        ? item.examDate
+        : `${parsed.toLocaleDateString("en-US", { weekday: "long" })}, ${parsed.toLocaleDateString("en-GB", {
+            day: "2-digit",
+            month: "short",
+            year: "numeric",
+          })}`;
+      return {
+        subject: item.subject,
+        examType: item.examTerm,
+        dayAndDate,
+        time: item.examTime,
+        room: item.room,
+      };
+    });
+  const upcomingExams =
+    assignedExamsForStudent.length > 0
+      ? assignedExamsForStudent
+      : getStudentUpcomingExams(isCollege);
   const announcements = currentInstitution.website.announcements || [];
   const attendanceEligible = student.attendancePercentage >= 75;
   const studentResultDeclaration = classResultDeclarations.find(
@@ -128,6 +166,13 @@ export function StudentPortalView({
       s.institutionId === student.currentInstitutionId &&
       s.className === student.currentProgramOrClass
   ).length;
+  const studentNotices = campusNotices.filter(
+    (n) =>
+      n.institutionId === student.currentInstitutionId &&
+      (n.audience === "ALL" ||
+        n.audience === "STUDENTS" ||
+        (n.audience === "CLASS" && n.targetClassOrCourse === student.currentProgramOrClass))
+  );
 
   const downloadStudentQrCode = () => {
     const svg = studentQrCodeRef.current;
@@ -149,16 +194,17 @@ export function StudentPortalView({
   return (
     <div className="space-y-6 animate-fadeIn">
       {/* Student Banner - Personalized for Learner */}
-      <div className="bg-gradient-to-r from-slate-900 via-indigo-950/60 to-slate-900 border border-slate-800 rounded-2xl p-6 relative overflow-hidden">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 relative overflow-hidden">
+        <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-indigo-500 via-sky-500 to-emerald-500" />
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5 pt-1">
           <div className="flex items-center gap-4">
             <img
               src={student.avatar}
               alt={student.fullName}
-              className="w-16 h-16 rounded-2xl object-cover border-2 border-indigo-500/50 shadow-xl"
+              className="w-16 h-16 rounded-2xl object-cover border-2 border-indigo-500/40 shadow-md shrink-0"
             />
             <div>
-              <div className="flex items-center gap-2 mb-1">
+              <div className="flex items-center gap-2 mb-1 flex-wrap">
                 <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
                   Student Learner
                 </span>
@@ -178,39 +224,33 @@ export function StudentPortalView({
             </div>
           </div>
 
-          <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 self-start md:self-auto">
-            <div className="flex items-center gap-3 rounded-xl border border-slate-700 bg-slate-950/70 p-2.5">
-              <div className="rounded-lg bg-white p-1.5">
-                <QRCodeSVG
-                  ref={studentQrCodeRef}
-                  value={student.id}
-                  size={88}
-                  level="M"
-                  marginSize={4}
-                  title={`QR code for student ${student.id}`}
-                />
-              </div>
-              <div className="space-y-1">
-                <p className="text-xs font-bold text-white">Student QR ID</p>
-                <p className="max-w-32 text-[10px] leading-relaxed text-slate-400">
-                  Scan to look up this student
-                </p>
-                <button
-                  type="button"
-                  onClick={downloadStudentQrCode}
-                  className="flex items-center gap-1 text-[10px] font-semibold text-indigo-300 hover:text-indigo-200"
-                >
-                  <Download className="h-3 w-3" /> Download QR
-                </button>
-              </div>
+          <div className="flex items-center gap-3.5 rounded-xl border border-slate-800 bg-slate-950/80 px-3.5 py-2.5 self-start lg:self-center lg:ml-auto shrink-0">
+            <div className="rounded-lg bg-white p-1.5 border border-slate-200 shrink-0">
+              <QRCodeSVG
+                ref={studentQrCodeRef}
+                value={student.id}
+                size={76}
+                level="M"
+                marginSize={2}
+                bgColor="#ffffff"
+                fgColor="#0f172a"
+                title={`QR code for student ${student.id}`}
+              />
             </div>
-            <button
-              onClick={() => onNavigateTab("PASSPORT")}
-              className="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs flex items-center gap-1.5 shadow-lg shadow-indigo-600/30 transition"
-            >
-              <ShieldCheck className="w-4 h-4" />
-              My Academic Passport
-            </button>
+            <div className="space-y-1 min-w-0">
+              <p className="text-xs font-bold text-white leading-tight">Student QR ID</p>
+              <p className="text-[10px] font-mono text-indigo-400 font-semibold">{student.id}</p>
+              <p className="text-[10px] text-slate-400 leading-snug">
+                Scan at gate, library & desk
+              </p>
+              <button
+                type="button"
+                onClick={downloadStudentQrCode}
+                className="inline-flex items-center gap-1 text-[10px] font-semibold text-indigo-400 hover:text-indigo-300 pt-0.5"
+              >
+                <Download className="h-3 w-3" /> Download QR
+              </button>
+            </div>
           </div>
         </div>
 
@@ -320,71 +360,253 @@ export function StudentPortalView({
       {/* SUBTAB: Student Dashboard Overview */}
       {activeSubTab === "OVERVIEW" && (
         <div className="space-y-6">
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            {/* Today's Timetable Preview */}
-            <div className="lg:col-span-2 bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                <div>
-                  <h2 className="text-sm font-bold text-white flex items-center gap-2">
-                    <Calendar className="w-4 h-4 text-indigo-400" />
-                    Today&apos;s Class Schedule
-                  </h2>
-                  <p className="text-xs text-slate-400 mt-0.5">
-                    {todayBanner.isWeekendSunday
-                      ? `Today is ${todayBanner.fullLabel} (Weekend) • Showing Monday preview (${todayDayInfo.fullLabel})`
-                      : `${todayBanner.fullLabel} • ${todaySchedule.length} scheduled periods`}
+          {/* Highlighted Latest Notice Alert */}
+          {(studentNotices.length > 0 || announcements.length > 0) && (
+            <div className="rounded-2xl border-2 border-amber-500/40 bg-amber-500/10 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-start gap-3">
+                <div className="p-2 rounded-xl bg-amber-500/20 text-amber-400 shrink-0 mt-0.5">
+                  <Bell className="w-4 h-4" />
+                </div>
+                <div className="space-y-0.5">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-400 border border-amber-500/30">
+                      Important Notice
+                    </span>
+                    {studentNotices[0] && (
+                      <span className="text-[11px] font-mono text-slate-400">
+                        {studentNotices[0].createdAt} • {studentNotices[0].sentBy}
+                      </span>
+                    )}
+                  </div>
+                  <div className="text-sm font-bold text-white">
+                    {studentNotices[0]?.title || "Official Campus Announcement"}
+                  </div>
+                  <p className="text-xs text-slate-300 leading-relaxed">
+                    {studentNotices[0]?.message || announcements[0]}
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setActiveSubTab("TIMETABLE")}
-                  className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold flex items-center gap-1 self-start sm:self-auto transition"
-                >
-                  Full Timetable <ArrowRight className="w-3.5 h-3.5" />
-                </button>
               </div>
+              <span className="text-[11px] font-bold text-amber-400 shrink-0 self-start sm:self-center">
+                {studentNotices.length + announcements.length} Active Notice(s)
+              </span>
+            </div>
+          )}
 
-              <div className="space-y-2.5">
-                {todaySchedule.map((item) => (
-                  <div
-                    key={item.periodNo}
-                    className="p-3.5 rounded-xl bg-slate-950/60 border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+          {/* Balanced 2-Column Dashboard Grid (no dead whitespace) */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            {/* Left Column (7 cols): Schedule + Homework + Exams */}
+            <div className="lg:col-span-7 space-y-6">
+              {/* Today's Timetable Preview */}
+              <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div>
+                    <h2 className="text-sm font-bold text-white flex items-center gap-2">
+                      <Calendar className="w-4 h-4 text-indigo-400" />
+                      Today&apos;s Class Schedule
+                    </h2>
+                    <p className="text-xs text-slate-400 mt-0.5">
+                      {todayBanner.isWeekendSunday
+                        ? `Today is ${todayBanner.fullLabel} (Weekend) • Showing Monday preview (${todayDayInfo.fullLabel})`
+                        : `${todayBanner.fullLabel} • ${todaySchedule.length} scheduled periods`}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setActiveSubTab("TIMETABLE")}
+                    className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold flex items-center gap-1 self-start sm:self-auto transition"
                   >
-                    <div className="flex items-center gap-3">
-                      <div className="w-9 h-9 rounded-xl bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 flex items-center justify-center font-bold text-xs shrink-0">
-                        {item.periodNo}
-                      </div>
-                      <div>
-                        <div className="font-bold text-sm text-white">{item.subject}</div>
-                        <div className="text-xs text-slate-400 flex flex-wrap items-center gap-2 mt-0.5">
-                          <span className="text-indigo-400 font-medium">{todayDayInfo.shortDay}, {todayDayInfo.formattedDate}</span>
-                          <span>•</span>
-                          <span>{item.time}</span>
-                          <span>•</span>
-                          <span>{item.faculty}</span>
-                          <span>•</span>
-                          <span>{item.room}</span>
+                    Full Timetable <ArrowRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+
+                <div className="space-y-2.5">
+                  {todaySchedule.map((item) => (
+                    <div
+                      key={item.periodNo}
+                      className="p-3.5 rounded-xl bg-slate-950/60 border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                    >
+                      <div className="flex items-center gap-3">
+                        <div className="w-9 h-9 rounded-xl bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 flex items-center justify-center font-bold text-xs shrink-0">
+                          {item.periodNo}
+                        </div>
+                        <div>
+                          <div className="font-bold text-sm text-white">{item.subject}</div>
+                          <div className="text-xs text-slate-400 flex flex-wrap items-center gap-2 mt-0.5">
+                            <span className="text-indigo-400 font-medium">{todayDayInfo.shortDay}, {todayDayInfo.formattedDate}</span>
+                            <span>•</span>
+                            <span>{item.time}</span>
+                            <span>•</span>
+                            <span>{item.faculty}</span>
+                            <span>•</span>
+                            <span>{item.room}</span>
+                          </div>
                         </div>
                       </div>
+                      <span
+                        className={`text-[11px] px-2.5 py-1 rounded-full font-semibold self-start sm:self-auto ${
+                          item.status === "Completed"
+                            ? "bg-slate-800 text-slate-400"
+                            : item.status === "Ongoing"
+                            ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
+                            : "bg-indigo-500/10 text-indigo-300"
+                        }`}
+                      >
+                        {item.status}
+                      </span>
                     </div>
-                    <span
-                      className={`text-[11px] px-2.5 py-1 rounded-full font-semibold self-start sm:self-auto ${
-                        item.status === "Completed"
-                          ? "bg-slate-800 text-slate-400"
-                          : item.status === "Ongoing"
-                          ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
-                          : "bg-indigo-500/10 text-indigo-300"
-                      }`}
-                    >
-                      {item.status}
-                    </span>
+                  ))}
+                </div>
+              </div>
+
+              {/* Pending Homework & Deadlines */}
+              <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-3">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-sm font-bold text-white flex items-center gap-1.5">
+                    <AlertCircle className="w-4 h-4 text-sky-400" />
+                    Pending Homework & Deadlines
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={() => setActiveSubTab("HOMEWORK")}
+                    className="text-xs font-semibold text-indigo-400 hover:text-indigo-300 flex items-center gap-1"
+                  >
+                    View All <ArrowRight className="w-3 h-3" />
+                  </button>
+                </div>
+                {pendingAssignments.length === 0 ? (
+                  <div className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-xs text-emerald-400 font-medium">
+                    All assigned homework is submitted. Great work!
                   </div>
-                ))}
+                ) : (
+                  <div className="space-y-2.5">
+                    {pendingAssignments.slice(0, 3).map((a) => (
+                      <div
+                        key={a.id}
+                        className="p-3 rounded-xl bg-slate-950/60 border border-slate-800 flex items-center justify-between gap-3"
+                      >
+                        <div className="min-w-0">
+                          <div className="text-xs font-bold text-white truncate">{a.title}</div>
+                          <div className="text-[11px] text-slate-400 mt-0.5">
+                            {a.subject} • Due: {a.dueDate}
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setActiveSubTab("HOMEWORK")}
+                          className="px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-[11px] font-semibold shrink-0"
+                        >
+                          Submit
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Upcoming Exam & Result Declaration */}
+              <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-3">
+                <h3 className="text-sm font-bold text-white flex items-center gap-1.5">
+                  <Clock className="w-4 h-4 text-indigo-400" />
+                  Upcoming Exam & Result Declaration
+                </h3>
+                {studentResultDeclaration && (
+                  <div
+                    className={`p-3 rounded-xl border text-xs ${
+                      studentResultDeclaration.status === "DECLARED"
+                        ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-300"
+                        : "bg-indigo-500/10 border-indigo-500/20 text-indigo-300"
+                    }`}
+                  >
+                    <div className="font-bold">
+                      {studentResultDeclaration.status === "DECLARED"
+                        ? `Results Declared (${studentResultDeclaration.examTerm}) — ${studentResultDeclaration.declarationDate}`
+                        : `Result Declaration Date: ${studentResultDeclaration.declarationDate}`}
+                    </div>
+                    <div className="text-[11px] opacity-90 mt-0.5">
+                      {studentResultDeclaration.announcementNote ||
+                        `${studentClassSubmittedCount} subject(s) submitted by faculty so far.`}
+                    </div>
+                  </div>
+                )}
+                <div className="space-y-2.5">
+                  {upcomingExams.map((exam, idx) => (
+                    <div
+                      key={idx}
+                      className="p-3 rounded-xl bg-slate-950/60 border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                    >
+                      <div>
+                        <div className="text-xs font-bold text-white">{exam.subject}</div>
+                        <div className="text-[11px] text-slate-400 mt-0.5">
+                          {exam.dayAndDate} • {exam.time}
+                        </div>
+                      </div>
+                      <div className="text-left sm:text-right">
+                        <span className="text-[10px] px-2 py-0.5 rounded bg-indigo-500/10 text-indigo-400 font-semibold">
+                          {exam.examType}
+                        </span>
+                        <div className="text-[10px] text-slate-400 mt-0.5">{exam.room}</div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
               </div>
             </div>
 
-            {/* Attendance Tracker & Quick Actions */}
-            <div className="space-y-4">
+            {/* Right Column (5 cols): Highlighted Notices + Attendance */}
+            <div className="lg:col-span-5 space-y-6">
+              {/* Highlighted Campus Notices & Messages */}
+              <div className="bg-slate-900 border-2 border-amber-500/30 rounded-2xl p-5 space-y-3 shadow-sm">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-sm font-bold text-white flex items-center gap-1.5">
+                    <Bell className="w-4 h-4 text-amber-400" />
+                    Campus Notices & Messages
+                  </h3>
+                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-400 border border-amber-500/30 font-bold">
+                    {studentNotices.length + announcements.length} Highlighted
+                  </span>
+                </div>
+                <div className="space-y-2.5">
+                  {studentNotices.map((notice) => {
+                    const accentClass =
+                      notice.category === "URGENT"
+                        ? "border-l-4 border-l-rose-500 border-rose-500/30 bg-rose-500/10"
+                        : notice.category === "CIRCULAR"
+                        ? "border-l-4 border-l-amber-500 border-amber-500/30 bg-amber-500/10"
+                        : "border-l-4 border-l-indigo-500 border-indigo-500/30 bg-indigo-500/10";
+                    return (
+                      <div
+                        key={notice.id}
+                        className={`p-3 rounded-xl border text-xs space-y-1 ${accentClass}`}
+                      >
+                        <div className="font-bold text-white flex items-center justify-between gap-2">
+                          <span>{notice.title}</span>
+                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-950/70 text-amber-400 font-bold shrink-0">
+                            {notice.category}
+                          </span>
+                        </div>
+                        <p className="text-slate-300 leading-relaxed">{notice.message}</p>
+                        <div className="text-[10px] text-slate-400 pt-0.5">
+                          {notice.sentBy} • {notice.createdAt}
+                        </div>
+                      </div>
+                    );
+                  })}
+                  {announcements.length === 0 && studentNotices.length === 0 ? (
+                    <p className="text-xs text-slate-400">No new announcements posted.</p>
+                  ) : (
+                    announcements.map((notice, idx) => (
+                      <div
+                        key={idx}
+                        className="p-2.5 rounded-xl bg-amber-500/5 border border-amber-500/20 border-l-4 border-l-amber-400 text-xs text-slate-300 leading-relaxed"
+                      >
+                        {notice}
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+
+              {/* Attendance Tracker */}
               <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-3">
                 <div className="flex items-center justify-between">
                   <h3 className="text-sm font-bold text-white flex items-center gap-1.5">
@@ -431,122 +653,6 @@ export function StudentPortalView({
                     </div>
                   ))}
                 </div>
-              </div>
-
-              {/* Campus Notices */}
-              <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-3">
-                <h3 className="text-sm font-bold text-white flex items-center gap-1.5">
-                  <Bell className="w-4 h-4 text-amber-400" />
-                  Campus Announcements
-                </h3>
-                <div className="space-y-2">
-                  {announcements.length === 0 ? (
-                    <p className="text-xs text-slate-400">No new announcements posted.</p>
-                  ) : (
-                    announcements.map((notice, idx) => (
-                      <div
-                        key={idx}
-                        className="p-2.5 rounded-xl bg-slate-950/60 border border-slate-800 text-xs text-slate-300 leading-relaxed"
-                      >
-                        {notice}
-                      </div>
-                    ))
-                  )}
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Pending Homework + Upcoming Exams */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-3">
-              <div className="flex items-center justify-between">
-                <h3 className="text-sm font-bold text-white flex items-center gap-1.5">
-                  <AlertCircle className="w-4 h-4 text-sky-400" />
-                  Pending Homework & Deadlines
-                </h3>
-                <button
-                  type="button"
-                  onClick={() => setActiveSubTab("HOMEWORK")}
-                  className="text-xs font-semibold text-indigo-400 hover:text-indigo-300 flex items-center gap-1"
-                >
-                  View All <ArrowRight className="w-3 h-3" />
-                </button>
-              </div>
-              {pendingAssignments.length === 0 ? (
-                <div className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-xs text-emerald-400 font-medium">
-                  All assigned homework is submitted. Great work!
-                </div>
-              ) : (
-                <div className="space-y-2.5">
-                  {pendingAssignments.slice(0, 3).map((a) => (
-                    <div
-                      key={a.id}
-                      className="p-3 rounded-xl bg-slate-950/60 border border-slate-800 flex items-center justify-between gap-3"
-                    >
-                      <div className="min-w-0">
-                        <div className="text-xs font-bold text-white truncate">{a.title}</div>
-                        <div className="text-[11px] text-slate-400 mt-0.5">
-                          {a.subject} • Due: {a.dueDate}
-                        </div>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => setActiveSubTab("HOMEWORK")}
-                        className="px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-[11px] font-semibold shrink-0"
-                      >
-                        Submit
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-3">
-              <h3 className="text-sm font-bold text-white flex items-center gap-1.5">
-                <Clock className="w-4 h-4 text-indigo-400" />
-                Upcoming Exam & Result Declaration
-              </h3>
-              {studentResultDeclaration && (
-                <div
-                  className={`p-3 rounded-xl border text-xs ${
-                    studentResultDeclaration.status === "DECLARED"
-                      ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-300"
-                      : "bg-indigo-500/10 border-indigo-500/20 text-indigo-300"
-                  }`}
-                >
-                  <div className="font-bold">
-                    {studentResultDeclaration.status === "DECLARED"
-                      ? `Results Declared (${studentResultDeclaration.examTerm}) — ${studentResultDeclaration.declarationDate}`
-                      : `Result Declaration Date: ${studentResultDeclaration.declarationDate}`}
-                  </div>
-                  <div className="text-[11px] opacity-90 mt-0.5">
-                    {studentResultDeclaration.announcementNote ||
-                      `${studentClassSubmittedCount} subject(s) submitted by faculty so far.`}
-                  </div>
-                </div>
-              )}
-              <div className="space-y-2.5">
-                {upcomingExams.map((exam, idx) => (
-                  <div
-                    key={idx}
-                    className="p-3 rounded-xl bg-slate-950/60 border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
-                  >
-                    <div>
-                      <div className="text-xs font-bold text-white">{exam.subject}</div>
-                      <div className="text-[11px] text-slate-400 mt-0.5">
-                        {exam.dayAndDate} • {exam.time}
-                      </div>
-                    </div>
-                    <div className="text-left sm:text-right">
-                      <span className="text-[10px] px-2 py-0.5 rounded bg-indigo-500/10 text-indigo-400 font-semibold">
-                        {exam.examType}
-                      </span>
-                      <div className="text-[10px] text-slate-400 mt-0.5">{exam.room}</div>
-                    </div>
-                  </div>
-                ))}
               </div>
             </div>
           </div>
@@ -1042,27 +1148,46 @@ export function StudentPortalView({
             {studentFees.map((fee) => (
               <div
                 key={fee.id}
-                className="p-4 rounded-xl bg-slate-950/60 border border-slate-800 flex items-center justify-between"
+                className="p-4 rounded-xl bg-slate-950/60 border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
               >
                 <div>
                   <div className="font-bold text-sm text-white">{fee.title}</div>
                   <div className="text-xs text-slate-400 mt-0.5">
                     Invoice: <span className="font-mono text-slate-300">{fee.id}</span> • Due Date: {fee.dueDate}
+                    {fee.receiptNo && (
+                      <>
+                        {" • "}Receipt: <span className="font-mono text-emerald-400">{fee.receiptNo}</span>
+                      </>
+                    )}
+                    {fee.paidDate && (
+                      <>
+                        {" • "}Paid: {fee.paidDate}{fee.paymentMode ? ` (${fee.paymentMode})` : ""}
+                      </>
+                    )}
                   </div>
                 </div>
-                <div className="text-right">
-                  <div className="font-mono font-bold text-white text-sm">
-                    ₹{fee.amount.toLocaleString()}
+                <div className="flex items-center gap-3 self-end sm:self-center">
+                  <div className="text-right">
+                    <div className="font-mono font-bold text-white text-sm">
+                      ₹{fee.amount.toLocaleString()}
+                    </div>
+                    <span
+                      className={`text-[10px] px-2 py-0.5 rounded font-bold ${
+                        fee.status === "PAID"
+                          ? "bg-emerald-500/20 text-emerald-400"
+                          : "bg-rose-500/20 text-rose-400"
+                      }`}
+                    >
+                      {fee.status}
+                    </span>
                   </div>
-                  <span
-                    className={`text-[10px] px-2 py-0.5 rounded font-bold ${
-                      fee.status === "PAID"
-                        ? "bg-emerald-500/20 text-emerald-400"
-                        : "bg-rose-500/20 text-rose-400"
-                    }`}
+                  <button
+                    type="button"
+                    onClick={() => onNavigateTab("FEES")}
+                    className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-semibold shrink-0"
                   >
-                    {fee.status}
-                  </span>
+                    {fee.status === "PAID" ? "Download Receipt" : "Pay / Invoice PDF"}
+                  </button>
                 </div>
               </div>
             ))}

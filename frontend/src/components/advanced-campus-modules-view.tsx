@@ -9,19 +9,26 @@ import {
   ShieldAlert,
   Search,
   Plus,
-  CheckCircle,
-  ExternalLink,
-  Download,
   Building,
-  UserCheck,
-  Calendar,
+  ChevronDown,
+  ChevronUp,
+  Camera,
+  Barcode,
 } from "lucide-react";
 import confetti from "canvas-confetti";
-import { calculateLibraryFine } from "@/lib/library";
+import {
+  calculateLibraryFine,
+  deriveBookBarcode,
+  findBookByBarcodeOrIsbn,
+  getBookBarcode,
+  normalizeBarcodeValue,
+} from "@/lib/library";
 import {
   StudentLibraryLookup,
   StudentLibraryRecord,
 } from "@/components/student-library-record";
+import { StudentIdScanner } from "@/components/student-id-scanner";
+import { BookBarcodeBadge } from "@/components/book-barcode-badge";
 
 export function AdvancedCampusModulesView() {
   const {
@@ -36,7 +43,6 @@ export function AdvancedCampusModulesView() {
     returnBook,
     addNewBook,
     assignments,
-    createAssignment,
     placements,
     applyForPlacementDrive,
     auditLogs,
@@ -46,18 +52,24 @@ export function AdvancedCampusModulesView() {
     "LIBRARY"
   );
   const [searchQuery, setSearchQuery] = useState("");
+  const [selectedCategory, setSelectedCategory] = useState<string>("ALL");
   const [libraryNotice, setLibraryNotice] = useState<{
     message: string;
     tone: "success" | "error";
   } | null>(null);
   const [selectedBorrowerId, setSelectedBorrowerId] = useState(activeStudentId);
+  const [showFullBorrowerProfile, setShowFullBorrowerProfile] = useState(false);
+  const [libraryWorkspaceMode, setLibraryWorkspaceMode] = useState<"ISSUE" | "SHELF">("ISSUE");
+  const [selectedShelf, setSelectedShelf] = useState<string>("ALL");
   const [isAddBookOpen, setIsAddBookOpen] = useState(false);
   const [newBookTitle, setNewBookTitle] = useState("");
   const [newBookAuthor, setNewBookAuthor] = useState("");
   const [newBookIsbn, setNewBookIsbn] = useState("");
+  const [newBookBarcode, setNewBookBarcode] = useState("");
   const [newBookCategory, setNewBookCategory] = useState("Computer Science");
   const [newBookCopies, setNewBookCopies] = useState("1");
   const [newBookShelf, setNewBookShelf] = useState("");
+  const [barcodeScannerTarget, setBarcodeScannerTarget] = useState<"SEARCH" | "ADD_BOOK" | null>(null);
   const studentCamId = currentUser?.role === "STUDENT" ? currentUser.camId : null;
   const isStudentAccount = studentCamId !== null;
   const loggedInStudent = studentCamId
@@ -92,18 +104,96 @@ export function AdvancedCampusModulesView() {
           loan.institutionId === currentInstitution.id
       )
     : [];
+  const campusLoans = libraryLoans.filter(
+    (loan) => loan.institutionId === currentInstitution.id
+  );
+  const campusActiveLoans = campusLoans.filter((loan) => !loan.returnedAt);
+  const campusOverdueLoans = campusActiveLoans.filter(
+    (loan) => calculateLibraryFine(loan) > 0
+  );
+  const totalCatalogCopies = libraryBooks.reduce((sum, b) => sum + b.totalCopies, 0);
+  const totalAvailableCopies = libraryBooks.reduce((sum, b) => sum + b.availableCopies, 0);
+  const campusOutstandingFines = campusLoans.reduce((sum, loan) => {
+    const fine = calculateLibraryFine(loan);
+    const paid = fees
+      .filter((fee) => fee.libraryLoanId === loan.id && fee.status === "PAID")
+      .reduce((acc, fee) => acc + fee.amount, 0);
+    return sum + Math.max(0, fine - paid);
+  }, 0);
+  const selectedBorrowerActiveLoans = selectedBorrowerLoans.filter((loan) => !loan.returnedAt);
+  const selectedBorrowerFineDue = selectedBorrowerLoans.reduce((sum, loan) => {
+    const fine = calculateLibraryFine(loan);
+    const paid = fees
+      .filter((fee) => fee.libraryLoanId === loan.id && fee.status === "PAID")
+      .reduce((acc, fee) => acc + fee.amount, 0);
+    return sum + Math.max(0, fine - paid);
+  }, 0);
   const activeStudentLoans = loggedInStudentLoans.filter((loan) => !loan.returnedAt);
+  const studentFineDueTotal = loggedInStudentLoans.reduce((sum, loan) => {
+    const fine = calculateLibraryFine(loan);
+    const paid = fees
+      .filter((fee) => fee.libraryLoanId === loan.id && fee.status === "PAID")
+      .reduce((acc, fee) => acc + fee.amount, 0);
+    return sum + Math.max(0, fine - paid);
+  }, 0);
+  const bookCategories = Array.from(new Set(libraryBooks.map((book) => book.category)));
+  const bookShelves = Array.from(new Set(libraryBooks.map((book) => book.shelfLocation)));
   const normalizedBookSearch = searchQuery.trim().toLowerCase();
-  const filteredLibraryBooks = libraryBooks.filter((book) =>
-    [
+  const filteredLibraryBooks = libraryBooks.filter((book) => {
+    const matchesCategory = selectedCategory === "ALL" || book.category === selectedCategory;
+    const matchesShelf = selectedShelf === "ALL" || book.shelfLocation === selectedShelf;
+    const matchesSearch = [
       book.title,
       book.author,
       book.isbn,
       book.id,
       book.category,
       book.shelfLocation,
-    ].some((value) => value.toLowerCase().includes(normalizedBookSearch))
+      getBookBarcode(book),
+    ].some((value) => value.toLowerCase().includes(normalizedBookSearch));
+    return matchesCategory && matchesShelf && matchesSearch;
+  });
+
+  const resolvedModalBarcode = normalizeBarcodeValue(
+    newBookBarcode || deriveBookBarcode(newBookIsbn)
   );
+  const matchingCatalogBook =
+    newBookBarcode.trim() || newBookIsbn.trim()
+      ? findBookByBarcodeOrIsbn(libraryBooks, resolvedModalBarcode)
+      : undefined;
+
+  const handleBookBarcodeScanned = (rawValue: string) => {
+    const code = normalizeBarcodeValue(rawValue);
+    setBarcodeScannerTarget(null);
+    if (!code) return;
+
+    if (barcodeScannerTarget === "ADD_BOOK") {
+      setNewBookBarcode(code);
+      const existing = findBookByBarcodeOrIsbn(libraryBooks, code);
+      if (existing) {
+        setNewBookTitle((prev) => prev || existing.title);
+        setNewBookAuthor((prev) => prev || existing.author);
+        setNewBookIsbn((prev) => prev || existing.isbn);
+        setNewBookCategory(existing.category);
+        setNewBookShelf((prev) => prev || existing.shelfLocation);
+      }
+      return;
+    }
+
+    setSearchQuery(code);
+    const matched = findBookByBarcodeOrIsbn(libraryBooks, code);
+    setLibraryNotice(
+      matched
+        ? {
+            message: `Scanned barcode ${code} → Matched "${matched.title}" (${matched.availableCopies}/${matched.totalCopies} available).`,
+            tone: "success",
+          }
+        : {
+            message: `No book in catalog matched barcode "${code}".`,
+            tone: "error",
+          }
+    );
+  };
 
   const handleStudentBookIssue = (bookId: string, title: string) => {
     let borrowerId = "";
@@ -178,10 +268,16 @@ export function AdvancedCampusModulesView() {
       return;
     }
 
-    addNewBook({
+    const generatedIsbn =
+      newBookIsbn.trim() || `978-${Math.floor(1000000000 + Math.random() * 9000000000)}`;
+    const sharedBarcode = normalizeBarcodeValue(
+      newBookBarcode || deriveBookBarcode(generatedIsbn)
+    );
+    const result = addNewBook({
       title: newBookTitle.trim(),
       author: newBookAuthor.trim(),
-      isbn: newBookIsbn.trim() || `978-${Math.floor(1000000000 + Math.random() * 9000000000)}`,
+      isbn: generatedIsbn,
+      barcode: sharedBarcode,
       category: newBookCategory,
       totalCopies: copies,
       availableCopies: copies,
@@ -191,78 +287,108 @@ export function AdvancedCampusModulesView() {
     setNewBookTitle("");
     setNewBookAuthor("");
     setNewBookIsbn("");
+    setNewBookBarcode("");
     setNewBookCategory("Computer Science");
     setNewBookCopies("1");
     setNewBookShelf("");
-    setLibraryNotice({ message: "Book added to the library catalog.", tone: "success" });
+    setLibraryNotice({
+      message: result.merged
+        ? `Added +${copies} copies to "${result.book.title}" under shared barcode ${getBookBarcode(result.book)}.`
+        : `Added "${result.book.title}" (${copies} copies) with shared barcode ${getBookBarcode(result.book)}.`,
+      tone: "success",
+    });
     setTimeout(() => setLibraryNotice(null), 4000);
   };
 
   return (
     <div className="space-y-6">
       {/* Module Navigation Banner */}
-      <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2 mb-1">
-            <span className="px-2.5 py-0.5 rounded-full bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 text-xs font-mono font-medium">
-              {isStudentAccount ? "STUDENT ACCOUNT" : "ADVANCED OPERATING ENGINES"}
-            </span>
-            <span className="text-xs text-slate-400">
-              Campus: <strong className="text-white">{currentInstitution.name}</strong>
-            </span>
+      <div className="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden shadow-sm">
+        <div className="h-1 w-full bg-gradient-to-r from-indigo-500 via-sky-500 to-emerald-500" />
+        <div className="p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div>
+            <div className="flex flex-wrap items-center gap-2 mb-1.5">
+              <span className="px-2.5 py-0.5 rounded-full bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 text-[11px] font-mono font-semibold">
+                {isStudentAccount ? "🎓 STUDENT ACCOUNT" : "📚 CAMPUS LIBRARY & OPERATIONS"}
+              </span>
+              <span className="text-xs text-slate-400">
+                Campus: <strong className="text-white">{currentInstitution.name}</strong>
+              </span>
+            </div>
+            <h1 className="text-xl sm:text-2xl font-bold text-white tracking-tight">
+              {isStudentAccount
+                ? isCollege
+                  ? "📚 Campus Library & Career Opportunities"
+                  : "📚 Campus Library Catalog"
+                : "📚 Digital Library, Assignments, Placements & Audit"}
+            </h1>
+            <p className="text-xs text-slate-400 mt-1">
+              {isStudentAccount
+                ? "Borrow available books using your student account. Your issue dates and fines appear in My Student Desk."
+                : "Search student borrowers by ID or QR, issue & return books, manage catalog inventory, and oversee campus drives."}
+            </p>
           </div>
-          <h1 className="text-2xl font-bold text-white tracking-tight">
-            {isStudentAccount
-              ? isCollege
-                ? "Campus Library & Career Opportunities"
-                : "Campus Library Catalog"
-              : "Digital Library, Homework, Career Placements & Audit Logs"}
-          </h1>
-          <p className="text-xs text-slate-400 mt-1">
-            {isStudentAccount
-              ? "Borrow available books using your student account. Your issue dates and fines appear in My Student Desk."
-              : "Catalog book circulation, publish student assignments, manage college placement drives, and track tamper-resistant security events."}
-          </p>
+
+          {canManageLibrary && !isStudentAccount && activeTab === "LIBRARY" && (
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setIsAddBookOpen(true)}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-indigo-500 shadow"
+              >
+                <Plus className="h-3.5 w-3.5" /> Add Book
+              </button>
+            </div>
+          )}
         </div>
 
-        {/* Tab Controls */}
-        <div className="flex flex-wrap items-center bg-slate-950 p-1 rounded-xl border border-slate-800 gap-1">
+        {/* Single-Row Sub-Navigation Tabs */}
+        <div className="px-5 sm:px-6 pb-4 pt-1 flex items-center gap-1.5 overflow-x-auto border-t border-slate-800/70 bg-slate-950/40">
           <button
             onClick={() => setActiveTab("LIBRARY")}
-            className={`px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 transition ${
-              activeTab === "LIBRARY" ? "bg-indigo-600 text-white shadow" : "text-slate-400 hover:text-white"
+            className={`px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap transition ${
+              activeTab === "LIBRARY"
+                ? "bg-indigo-600 text-white shadow"
+                : "text-slate-400 hover:text-white hover:bg-slate-800/60"
             }`}
           >
-            <BookOpen className="w-3.5 h-3.5" /> {isStudentAccount ? "Browse Books" : "Library Circulation"}
+            <BookOpen className="w-3.5 h-3.5" />{" "}
+            {isStudentAccount ? "📖 Browse Books" : "📚 Library Circulation"}
           </button>
           {!isStudentAccount && (
             <button
               onClick={() => setActiveTab("ASSIGNMENTS")}
-              className={`px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 transition ${
-                activeTab === "ASSIGNMENTS" ? "bg-indigo-600 text-white shadow" : "text-slate-400 hover:text-white"
+              className={`px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap transition ${
+                activeTab === "ASSIGNMENTS"
+                  ? "bg-indigo-600 text-white shadow"
+                  : "text-slate-400 hover:text-white hover:bg-slate-800/60"
               }`}
             >
-              <FileText className="w-3.5 h-3.5" /> Assignments
+              <FileText className="w-3.5 h-3.5" /> 📝 Assignments ({assignments.length})
             </button>
           )}
           {isCollege && (
             <button
               onClick={() => setActiveTab("PLACEMENTS")}
-              className={`px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 transition ${
-                activeTab === "PLACEMENTS" ? "bg-indigo-600 text-white shadow" : "text-slate-400 hover:text-white"
+              className={`px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap transition ${
+                activeTab === "PLACEMENTS"
+                  ? "bg-indigo-600 text-white shadow"
+                  : "text-slate-400 hover:text-white hover:bg-slate-800/60"
               }`}
             >
-              <Briefcase className="w-3.5 h-3.5" /> Placements & Careers
+              <Briefcase className="w-3.5 h-3.5" /> 💼 Placements & Careers
             </button>
           )}
           {!isStudentAccount && (
             <button
               onClick={() => setActiveTab("AUDIT")}
-              className={`px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 transition ${
-                activeTab === "AUDIT" ? "bg-indigo-600 text-white shadow" : "text-slate-400 hover:text-white"
+              className={`px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap transition ${
+                activeTab === "AUDIT"
+                  ? "bg-indigo-600 text-white shadow"
+                  : "text-slate-400 hover:text-white hover:bg-slate-800/60"
               }`}
             >
-              <ShieldAlert className="w-3.5 h-3.5" /> Audit & Compliance
+              <ShieldAlert className="w-3.5 h-3.5" /> 🛡️ Audit & Compliance
             </button>
           )}
         </div>
@@ -272,25 +398,150 @@ export function AdvancedCampusModulesView() {
       {activeTab === "LIBRARY" && (
         <div className="space-y-4">
           {isStudentAccount && (
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-xl border border-indigo-500/20 bg-indigo-500/5 p-4 text-xs">
-              <div>
-                <div className="font-semibold text-white">
-                  Borrowing as {loggedInStudent?.fullName || currentUser?.fullName || "Student"}
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+              <div className="rounded-xl border border-indigo-500/20 bg-slate-900 p-3.5 text-xs">
+                <div className="text-[11px] text-slate-400">Borrowing As</div>
+                <div className="font-bold text-white text-sm mt-0.5 truncate">
+                  {loggedInStudent?.fullName || currentUser?.fullName || "Student"}
                 </div>
-                <div className="mt-1 font-mono text-indigo-300">
+                <div className="mt-0.5 font-mono text-[11px] text-indigo-400">
                   {studentCamId || "Student ID unavailable"}
                 </div>
                 {!loggedInStudent && (
-                  <div className="mt-1 text-rose-300">
-                    No student profile was found in the selected campus.
+                  <div className="mt-1 text-[10px] text-rose-400">
+                    Profile not found in this campus.
                   </div>
                 )}
               </div>
-              <div className="text-slate-300">
-                Active books: <span className="font-bold text-white">{activeStudentLoans.length}</span>
-                <div className="mt-1 text-[10px] text-slate-400">
-                  View due dates and fines in My Student Desk → My Facilities.
+
+              <div className="rounded-xl border border-slate-800 bg-slate-900 p-3.5 text-xs">
+                <div className="text-[11px] text-slate-400">Active Issued Books</div>
+                <div className="text-xl font-black text-indigo-400 mt-0.5">
+                  {activeStudentLoans.length} Active
                 </div>
+                <div className="text-[10px] text-slate-400 mt-0.5">
+                  {loggedInStudentLoans.length} total issue record(s)
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-slate-800 bg-slate-900 p-3.5 text-xs">
+                <div className="text-[11px] text-slate-400">Overdue Late Fines</div>
+                <div
+                  className={`text-xl font-black mt-0.5 ${
+                    studentFineDueTotal > 0 ? "text-rose-400" : "text-emerald-400"
+                  }`}
+                >
+                  ₹{studentFineDueTotal.toLocaleString("en-IN")}
+                </div>
+                <div className="text-[10px] text-slate-400 mt-0.5">
+                  ₹5 / overdue day (up to ₹150)
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-slate-800 bg-slate-900 p-3.5 text-xs">
+                <div className="text-[11px] text-slate-400">Issue Policy</div>
+                <div className="text-xl font-black text-sky-400 mt-0.5">
+                  14 Days
+                </div>
+                <div className="text-[10px] text-slate-400 mt-0.5">
+                  {libraryBooks.reduce((sum, b) => sum + b.availableCopies, 0)} copies ready to borrow
+                </div>
+              </div>
+            </div>
+          )}
+          {!isStudentAccount && canManageLibrary && (
+            <div className="space-y-4">
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                <button
+                  type="button"
+                  onClick={() => setLibraryWorkspaceMode("SHELF")}
+                  className="text-left rounded-xl border border-slate-800 hover:border-indigo-500/40 bg-slate-900 p-3.5 text-xs transition"
+                >
+                  <div className="text-[11px] text-slate-400">📚 Catalog Inventory</div>
+                  <div className="text-xl font-black text-white mt-0.5">
+                    {libraryBooks.length} Titles
+                  </div>
+                  <div className="text-[10px] text-slate-400 mt-0.5">
+                    {totalCatalogCopies} total physical copies • Shelf →
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setLibraryWorkspaceMode("ISSUE")}
+                  className="text-left rounded-xl border border-slate-800 hover:border-emerald-500/40 bg-slate-900 p-3.5 text-xs transition"
+                >
+                  <div className="text-[11px] text-slate-400">✅ Ready to Issue</div>
+                  <div className="text-xl font-black text-emerald-400 mt-0.5">
+                    {totalAvailableCopies} Copies
+                  </div>
+                  <div className="text-[10px] text-slate-400 mt-0.5">
+                    Available across {bookCategories.length} categories
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setLibraryWorkspaceMode("ISSUE")}
+                  className="text-left rounded-xl border border-slate-800 hover:border-indigo-500/40 bg-slate-900 p-3.5 text-xs transition"
+                >
+                  <div className="text-[11px] text-slate-400">📖 Active Campus Loans</div>
+                  <div className="text-xl font-black text-indigo-400 mt-0.5">
+                    {campusActiveLoans.length} Issued
+                  </div>
+                  <div className="text-[10px] text-indigo-400 mt-0.5">
+                    Open Issue &amp; Return Desk →
+                  </div>
+                </button>
+
+                <div className="rounded-xl border border-slate-800 bg-slate-900 p-3.5 text-xs">
+                  <div className="text-[11px] text-slate-400">⚠️ Overdue &amp; Fines</div>
+                  <div
+                    className={`text-xl font-black mt-0.5 ${
+                      campusOutstandingFines > 0 ? "text-rose-400" : "text-emerald-400"
+                    }`}
+                  >
+                    {campusOverdueLoans.length} Overdue
+                  </div>
+                  <div className="text-[10px] text-slate-400 mt-0.5">
+                    ₹{campusOutstandingFines.toLocaleString("en-IN")} unpaid late fines
+                  </div>
+                </div>
+              </div>
+
+              {/* Divided Tabs: Issue Desk || Shelf & Catalog */}
+              <div className="bg-slate-900 border border-slate-800 p-2 rounded-2xl flex flex-wrap items-center gap-2 shadow-sm">
+                <button
+                  type="button"
+                  onClick={() => setLibraryWorkspaceMode("ISSUE")}
+                  className={`flex-1 min-w-[160px] px-4 py-2.5 rounded-xl text-xs font-semibold flex items-center justify-center gap-2 transition ${
+                    libraryWorkspaceMode === "ISSUE"
+                      ? "bg-indigo-600 text-white shadow"
+                      : "text-slate-400 hover:text-white hover:bg-slate-800/60"
+                  }`}
+                >
+                  <BookOpen className="w-4 h-4" />
+                  📖 Issue Desk
+                  {selectedBorrower && (
+                    <span className="px-1.5 py-0.5 rounded-md bg-black/20 text-[10px] font-mono">
+                      {selectedBorrower.fullName.split(" ")[0]}
+                    </span>
+                  )}
+                </button>
+
+                <div className="hidden sm:block h-7 w-px bg-slate-800" aria-hidden="true" />
+
+                <button
+                  type="button"
+                  onClick={() => setLibraryWorkspaceMode("SHELF")}
+                  className={`flex-1 min-w-[160px] px-4 py-2.5 rounded-xl text-xs font-semibold flex items-center justify-center gap-2 transition ${
+                    libraryWorkspaceMode === "SHELF"
+                      ? "bg-indigo-600 text-white shadow"
+                      : "text-slate-400 hover:text-white hover:bg-slate-800/60"
+                  }`}
+                >
+                  🗄️ Shelf &amp; Catalog ({libraryBooks.length})
+                </button>
               </div>
             </div>
           )}
@@ -306,8 +557,8 @@ export function AdvancedCampusModulesView() {
               {libraryNotice.message}
             </div>
           )}
-          {canManageLibrary && !isStudentAccount && (
-            <div className="space-y-4 rounded-2xl border border-slate-800 bg-slate-900 p-4">
+          {canManageLibrary && !isStudentAccount && libraryWorkspaceMode === "ISSUE" && (
+            <div className="space-y-3 rounded-2xl border border-slate-800 bg-slate-900 p-4">
               <StudentLibraryLookup
                 key={`${currentInstitution.id}-${selectedBorrower?.id || ""}`}
                 students={campusStudents}
@@ -315,103 +566,264 @@ export function AdvancedCampusModulesView() {
                 onSelectStudent={(student) => setSelectedBorrowerId(student.id)}
               />
               {selectedBorrower ? (
-                <StudentLibraryRecord
-                  student={selectedBorrower}
-                  loans={selectedBorrowerLoans}
-                  libraryBooks={libraryBooks}
-                  fees={fees}
-                  onReturnBook={handleStaffReturn}
-                />
+                <div className="space-y-3">
+                  {/* Compact Selected Borrower Bar */}
+                  <div className="rounded-xl border border-indigo-500/20 bg-slate-950/70 p-3.5 flex flex-col md:flex-row md:items-center justify-between gap-3">
+                    <div className="flex flex-wrap items-center gap-3 min-w-0">
+                      <div className="w-9 h-9 rounded-full bg-indigo-500/20 border border-indigo-500/30 flex items-center justify-center text-xs font-bold text-indigo-400 shrink-0">
+                        {selectedBorrower.fullName
+                          .split(" ")
+                          .map((part) => part[0])
+                          .join("")
+                          .slice(0, 2)
+                          .toUpperCase()}
+                      </div>
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-sm font-bold text-white">
+                            {selectedBorrower.fullName}
+                          </span>
+                          <span className="px-2 py-0.5 rounded-md bg-indigo-500/10 border border-indigo-500/20 font-mono text-[11px] text-indigo-400">
+                            {selectedBorrower.id}
+                          </span>
+                          <span className="text-[11px] text-slate-400 font-mono">
+                            Roll: {selectedBorrower.rollNo}
+                          </span>
+                        </div>
+                        <div className="text-[11px] text-slate-400 mt-0.5">
+                          {selectedBorrower.currentProgramOrClass} • Attendance:{" "}
+                          <strong className="text-slate-200">{selectedBorrower.attendancePercentage}%</strong>{" "}
+                          • Fee:{" "}
+                          <strong className="text-slate-200">{selectedBorrower.feeStatus}</strong>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      <span
+                        className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border ${
+                          selectedBorrowerActiveLoans.length > 0
+                            ? "bg-indigo-500/10 text-indigo-400 border-indigo-500/20"
+                            : "bg-slate-900 text-slate-400 border-slate-800"
+                        }`}
+                      >
+                        📖 {selectedBorrowerActiveLoans.length} Issued
+                      </span>
+                      {selectedBorrowerFineDue > 0 && (
+                        <span className="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-rose-500/10 text-rose-400 border border-rose-500/20">
+                          Fine: ₹{selectedBorrowerFineDue.toLocaleString("en-IN")}
+                        </span>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setShowFullBorrowerProfile((prev) => !prev)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-800 text-[11px] font-semibold text-slate-300 hover:text-white"
+                      >
+                        {showFullBorrowerProfile ? (
+                          <>
+                            <ChevronUp className="w-3.5 h-3.5" /> Hide Student Profile
+                          </>
+                        ) : (
+                          <>
+                            <ChevronDown className="w-3.5 h-3.5" /> Student Details
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  </div>
+
+                  <StudentLibraryRecord
+                    student={selectedBorrower}
+                    loans={selectedBorrowerLoans}
+                    libraryBooks={libraryBooks}
+                    fees={fees}
+                    onReturnBook={handleStaffReturn}
+                    hideProfileDetails={!showFullBorrowerProfile}
+                  />
+                </div>
               ) : (
                 <p className="text-xs text-slate-400">
-                  Search for a student or scan their QR ID to view their profile and book issue history.
+                  Search for a student or scan their QR ID to issue books or view their loan history.
                 </p>
               )}
             </div>
           )}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-slate-800 bg-slate-900 p-3">
-            <label className="relative min-w-0 flex-1">
-              <span className="sr-only">Search library books</span>
-              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
-              <input
-                value={searchQuery}
-                onChange={(event) => setSearchQuery(event.target.value)}
-                placeholder="Search title, author, ISBN, category, shelf..."
-                className="w-full rounded-lg border border-slate-800 bg-slate-950 py-2 pl-9 pr-3 text-xs text-white placeholder:text-slate-500"
-              />
-            </label>
-            <div className="flex items-center justify-between gap-3">
-              <span className="text-xs text-slate-400">
-                {filteredLibraryBooks.length} of {libraryBooks.length} books
-              </span>
-              {canManageLibrary && !isStudentAccount && (
-                <button
-                  type="button"
-                  onClick={() => setIsAddBookOpen(true)}
-                  className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-2 text-xs font-semibold text-white hover:bg-indigo-500"
-                >
-                  <Plus className="h-3.5 w-3.5" /> Add Book
-                </button>
-              )}
-            </div>
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            {filteredLibraryBooks.map((book) => (
-              <div
-                key={book.id}
-                className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-3 flex flex-col justify-between shadow-sm"
-              >
-                <div>
-                  <div className="flex items-center justify-between mb-1">
-                    <span className="font-mono text-[11px] text-slate-500">{book.id}</span>
-                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 font-medium">
-                      {book.category}
+          {(isStudentAccount || libraryWorkspaceMode === "SHELF") && (
+            <>
+              <div className="space-y-3 rounded-xl border border-slate-800 bg-slate-900 p-3.5">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <label className="relative min-w-0 flex-1">
+                    <span className="sr-only">Search library books</span>
+                    <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
+                    <input
+                      value={searchQuery}
+                      onChange={(event) => setSearchQuery(event.target.value)}
+                      placeholder="Search or scan title, author, ISBN, barcode, shelf..."
+                      className="w-full rounded-lg border border-slate-800 bg-slate-950 py-2 pl-9 pr-3 text-xs text-white placeholder:text-slate-500"
+                    />
+                  </label>
+                  <div className="flex items-center justify-between gap-2 shrink-0">
+                    {!isStudentAccount && (
+                      <button
+                        type="button"
+                        onClick={() => setBarcodeScannerTarget("SEARCH")}
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 px-3 py-2 text-xs font-semibold text-white shadow"
+                      >
+                        <Camera className="w-3.5 h-3.5" /> Scan Book Barcode
+                      </button>
+                    )}
+                    <span className="text-xs text-slate-400">
+                      {filteredLibraryBooks.length} of {libraryBooks.length} books
                     </span>
                   </div>
-                  <h4 className="font-bold text-white text-base leading-snug">{book.title}</h4>
-                  <div className="text-xs text-slate-400 mt-1">Author: {book.author}</div>
-                  <div className="text-[11px] font-mono text-slate-500 mt-0.5">ISBN: {book.isbn}</div>
-
-                  <div className="mt-3 pt-3 border-t border-slate-800/80 text-xs flex justify-between">
-                    <span className="text-slate-400">Shelf:</span>
-                    <span className="text-indigo-400 font-medium">{book.shelfLocation}</span>
-                  </div>
-                  <div className="mt-2 text-[10px] text-slate-500">
-                    Inventory: {book.availableCopies} available of {book.totalCopies} copies
-                  </div>
                 </div>
 
-                <div className="pt-3 border-t border-slate-800 flex items-center justify-between">
-                  <div className="text-xs">
-                    <span className="text-emerald-400 font-bold">{book.availableCopies}</span>
-                    <span className="text-slate-400"> / {book.totalCopies} Available</span>
-                  </div>
+                <div className="flex items-center gap-1.5 flex-wrap">
                   <button
-                    disabled={
-                      book.availableCopies === 0 ||
-                      (isStudentAccount && !loggedInStudent) ||
-                      (!isStudentAccount && (!canManageLibrary || !selectedBorrower))
-                    }
-                    onClick={() => handleStudentBookIssue(book.id, book.title)}
-                    className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 text-white text-xs font-semibold shadow"
+                    type="button"
+                    onClick={() => setSelectedCategory("ALL")}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition ${
+                      selectedCategory === "ALL"
+                        ? "bg-indigo-600 text-white"
+                        : "bg-slate-950 text-slate-400 border border-slate-800 hover:text-white"
+                    }`}
                   >
-                    {isStudentAccount ? "Borrow Book" : "Issue to Student"}
+                    All Categories
                   </button>
+                  {bookCategories.map((category) => (
+                    <button
+                      key={category}
+                      type="button"
+                      onClick={() => setSelectedCategory(category)}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition ${
+                        selectedCategory === category
+                          ? "bg-indigo-600 text-white"
+                          : "bg-slate-950 text-slate-400 border border-slate-800 hover:text-white"
+                      }`}
+                    >
+                      {category}
+                    </button>
+                  ))}
                 </div>
+
+                {!isStudentAccount && (
+                  <div className="flex items-center gap-1.5 flex-wrap pt-2 border-t border-slate-800/70">
+                    <span className="text-[11px] text-slate-400 font-medium px-1">🗄️ Shelf Bay:</span>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedShelf("ALL")}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-mono transition ${
+                        selectedShelf === "ALL"
+                          ? "bg-emerald-600 text-white"
+                          : "bg-slate-950 text-slate-400 border border-slate-800 hover:text-white"
+                      }`}
+                    >
+                      All Shelves
+                    </button>
+                    {bookShelves.map((shelf) => (
+                      <button
+                        key={shelf}
+                        type="button"
+                        onClick={() => setSelectedShelf(shelf)}
+                        className={`px-2.5 py-1 rounded-lg text-[11px] font-mono transition ${
+                          selectedShelf === shelf
+                            ? "bg-emerald-600 text-white"
+                            : "bg-slate-950 text-slate-400 border border-slate-800 hover:text-white"
+                        }`}
+                      >
+                        {shelf}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
-            ))}
-            {filteredLibraryBooks.length === 0 && (
-              <div className="col-span-full rounded-2xl border border-slate-800 bg-slate-900 p-8 text-center text-xs text-slate-400">
-                No books match your search.
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                {filteredLibraryBooks.map((book) => {
+                  const activeLoanForBorrower = isStudentAccount
+                    ? activeStudentLoans.find((loan) => loan.bookId === book.id)
+                    : selectedBorrowerActiveLoans.find((loan) => loan.bookId === book.id);
+
+                  return (
+                    <div
+                      key={book.id}
+                      className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-3 flex flex-col justify-between shadow-sm"
+                    >
+                      <div>
+                        <div className="flex items-center justify-between mb-1">
+                          <span className="font-mono text-[11px] text-slate-500">{book.id}</span>
+                          <span className="text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 font-medium">
+                            {book.category}
+                          </span>
+                        </div>
+                        <h4 className="font-bold text-white text-base leading-snug">{book.title}</h4>
+                        <div className="text-xs text-slate-400 mt-1">Author: {book.author}</div>
+                        <div className="text-[11px] font-mono text-slate-500 mt-0.5">ISBN: {book.isbn}</div>
+
+                        <div className="mt-3 pt-3 border-t border-slate-800/80 text-xs flex justify-between">
+                          <span className="text-slate-400">Shelf:</span>
+                          <span className="text-indigo-400 font-medium">{book.shelfLocation}</span>
+                        </div>
+                        <div className="mt-2 text-[10px] text-slate-500">
+                          Inventory: {book.availableCopies} available of {book.totalCopies} copies
+                        </div>
+                        <div className="mt-3">
+                          <BookBarcodeBadge
+                            barcode={getBookBarcode(book)}
+                            title={book.title}
+                            shelfLocation={book.shelfLocation}
+                            totalCopies={book.totalCopies}
+                            compact
+                            allowDownload={!isStudentAccount}
+                          />
+                        </div>
+                      </div>
+
+                      <div className="pt-3 border-t border-slate-800 flex items-center justify-between gap-2">
+                        <div className="text-xs">
+                          <span className="text-emerald-400 font-bold">{book.availableCopies}</span>
+                          <span className="text-slate-400"> / {book.totalCopies} Available</span>
+                        </div>
+                        {activeLoanForBorrower ? (
+                          <span className="px-2.5 py-1.5 rounded-lg bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 text-[11px] font-semibold">
+                            Issued • Due {new Date(`${activeLoanForBorrower.dueDate}T00:00:00`).toLocaleDateString()}
+                          </span>
+                        ) : (
+                          <button
+                            disabled={
+                              book.availableCopies === 0 ||
+                              (isStudentAccount && !loggedInStudent) ||
+                              (!isStudentAccount && (!canManageLibrary || !selectedBorrower))
+                            }
+                            onClick={() => handleStudentBookIssue(book.id, book.title)}
+                            className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 text-white text-xs font-semibold shadow"
+                          >
+                            {isStudentAccount
+                              ? "Issue Book"
+                              : selectedBorrower
+                                ? `Issue to ${selectedBorrower.fullName.split(" ")[0]}`
+                                : "Select Student"}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+                {filteredLibraryBooks.length === 0 && (
+                  <div className="col-span-full rounded-2xl border border-slate-800 bg-slate-900 p-8 text-center text-xs text-slate-400">
+                    No books match your search.
+                  </div>
+                )}
               </div>
-            )}
-          </div>
+            </>
+          )}
           {isStudentAccount && loggedInStudent && (
             <StudentLibraryRecord
               student={loggedInStudent}
               loans={loggedInStudentLoans}
               libraryBooks={libraryBooks}
               fees={fees}
+              onReturnBook={handleStaffReturn}
+              hideProfileDetails
             />
           )}
           {isAddBookOpen && canManageLibrary && !isStudentAccount && (
@@ -515,6 +927,52 @@ export function AdvancedCampusModulesView() {
                       />
                     </div>
                   </div>
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <label htmlFor="new-library-book-barcode" className="font-semibold text-slate-300 flex items-center gap-1.5">
+                        <Barcode className="w-3.5 h-3.5 text-emerald-400" />
+                        Shared Book Barcode (Same for all copies)
+                      </label>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setNewBookBarcode(deriveBookBarcode(newBookIsbn))}
+                          className="text-[11px] font-semibold text-indigo-400 hover:text-indigo-300"
+                        >
+                          {newBookIsbn.trim() ? "Sync ISBN" : "Generate"}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setBarcodeScannerTarget("ADD_BOOK")}
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-950 border border-slate-800 text-[11px] font-semibold text-slate-300 hover:text-white"
+                        >
+                          <Camera className="w-3 h-3" /> Scan
+                        </button>
+                      </div>
+                    </div>
+                    <input
+                      id="new-library-book-barcode"
+                      value={newBookBarcode}
+                      onChange={(event) => setNewBookBarcode(event.target.value)}
+                      placeholder="Scan or enter shared barcode (defaults to ISBN)"
+                      className="w-full rounded-lg border border-slate-800 bg-slate-950 px-3 py-2 font-mono text-white"
+                    />
+                    <BookBarcodeBadge
+                      barcode={resolvedModalBarcode}
+                      title={newBookTitle || "New Library Book"}
+                      shelfLocation={newBookShelf}
+                      totalCopies={Number(newBookCopies) || 1}
+                      compact
+                    />
+                    {matchingCatalogBook && (
+                      <div className="rounded-xl border border-indigo-500/30 bg-indigo-500/10 px-3 py-2 text-[11px] text-indigo-300">
+                        Same barcode already belongs to{" "}
+                        <strong className="text-white">&ldquo;{matchingCatalogBook.title}&rdquo;</strong> (
+                        {matchingCatalogBook.totalCopies} existing copies). Saving will add +
+                        {Number(newBookCopies) || 1} copies to that same book &amp; barcode.
+                      </div>
+                    )}
+                  </div>
                   <div className="flex justify-end gap-2 border-t border-slate-800 pt-4">
                     <button
                       type="button"
@@ -533,6 +991,13 @@ export function AdvancedCampusModulesView() {
                 </form>
               </div>
             </div>
+          )}
+          {barcodeScannerTarget && (
+            <StudentIdScanner
+              formatMode="barcode"
+              onClose={() => setBarcodeScannerTarget(null)}
+              onScan={handleBookBarcodeScanned}
+            />
           )}
         </div>
       )}
@@ -584,6 +1049,13 @@ export function AdvancedCampusModulesView() {
               </div>
             ))}
           </div>
+          {barcodeScannerTarget && (
+            <StudentIdScanner
+              formatMode="barcode"
+              onClose={() => setBarcodeScannerTarget(null)}
+              onScan={handleBookBarcodeScanned}
+            />
+          )}
         </div>
       )}
 
@@ -635,7 +1107,7 @@ export function AdvancedCampusModulesView() {
                       applyForPlacementDrive(drive.id);
                       try {
                         confetti({ particleCount: 40, spread: 50, origin: { y: 0.6 } });
-                      } catch (e) {}
+                      } catch {}
                     }}
                     className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold shadow-lg shadow-indigo-600/30"
                   >
@@ -645,6 +1117,13 @@ export function AdvancedCampusModulesView() {
               </div>
             ))}
           </div>
+          {barcodeScannerTarget && (
+            <StudentIdScanner
+              formatMode="barcode"
+              onClose={() => setBarcodeScannerTarget(null)}
+              onScan={handleBookBarcodeScanned}
+            />
+          )}
         </div>
       )}
 
@@ -699,6 +1178,13 @@ export function AdvancedCampusModulesView() {
               </tbody>
             </table>
           </div>
+          {barcodeScannerTarget && (
+            <StudentIdScanner
+              formatMode="barcode"
+              onClose={() => setBarcodeScannerTarget(null)}
+              onScan={handleBookBarcodeScanned}
+            />
+          )}
         </div>
       )}
     </div>

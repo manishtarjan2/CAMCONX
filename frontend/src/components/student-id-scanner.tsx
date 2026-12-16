@@ -6,9 +6,15 @@ import { Camera, X } from "lucide-react";
 export function StudentIdScanner({
   onScan,
   onClose,
+  title,
+  description,
+  formatMode = "qr",
 }: {
   onScan: (value: string) => void;
   onClose: () => void;
+  title?: string;
+  description?: string;
+  formatMode?: "qr" | "barcode";
 }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const onScanRef = useRef(onScan);
@@ -25,10 +31,13 @@ export function StudentIdScanner({
 
     const startScanner = async () => {
       try {
-        const { BrowserQRCodeReader } = await import("@zxing/browser");
+        const zxing = await import("@zxing/browser");
         if (cancelled || !videoRef.current) return;
 
-        const reader = new BrowserQRCodeReader();
+        const reader =
+          formatMode === "barcode"
+            ? new zxing.BrowserMultiFormatReader()
+            : new zxing.BrowserQRCodeReader();
         const controls = await reader.decodeFromVideoDevice(
           undefined,
           videoRef.current,
@@ -44,7 +53,9 @@ export function StudentIdScanner({
         if (!cancelled) {
           const reason = error instanceof Error ? ` ${error.message}` : "";
           setError(
-            `Camera could not start.${reason} Allow camera access and use localhost or HTTPS, or enter the student ID manually.`
+            formatMode === "barcode"
+              ? `Camera could not start.${reason} Allow camera access and use localhost or HTTPS, or type the book barcode manually.`
+              : `Camera could not start.${reason} Allow camera access and use localhost or HTTPS, or enter the student ID manually.`
           );
         }
       }
@@ -55,7 +66,7 @@ export function StudentIdScanner({
       cancelled = true;
       stopScanner?.();
     };
-  }, []);
+  }, [formatMode]);
 
   return (
     <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/80 p-4">
@@ -63,7 +74,9 @@ export function StudentIdScanner({
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Camera className="h-5 w-5 text-emerald-400" />
-            <h2 className="font-bold">Scan Student QR ID</h2>
+            <h2 className="font-bold">
+              {title || (formatMode === "barcode" ? "Scan Book Barcode" : "Scan Student QR ID")}
+            </h2>
           </div>
           <button
             type="button"
@@ -85,8 +98,10 @@ export function StudentIdScanner({
           <p role="alert" className="text-sm text-rose-300">{error}</p>
         ) : (
           <p className="text-xs text-slate-400">
-            Point the camera at the student&apos;s QR ID. The code contains only
-            their CAM student ID.
+            {description ||
+              (formatMode === "barcode"
+                ? "Point the camera at the book's back-cover ISBN barcode or library sticker."
+                : "Point the camera at the student's QR ID. The code contains only their CAM student ID.")}
           </p>
         )}
       </div>

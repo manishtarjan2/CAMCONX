@@ -31,6 +31,7 @@ import {
   Layers,
 } from "lucide-react";
 import { formatCurrency } from "@/lib/utils";
+import { NoticeBroadcastPanel } from "./notice-broadcast-panel";
 
 export function CampusDashboardOverview({
   onOpenRegister,
@@ -639,27 +640,8 @@ export function CampusDashboardOverview({
             </div>
           </div>
 
-          {/* Quick Notice Board */}
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-3">
-            <h3 className="font-bold text-white text-sm flex items-center gap-2 border-b border-slate-800 pb-3">
-              <Bell className="w-4 h-4 text-amber-400" /> Campus Activity & Alerts
-            </h3>
-
-            <div className="space-y-2 text-xs">
-              <div className="p-2.5 rounded-lg bg-slate-950/60 border border-slate-800/70">
-                <div className="text-slate-300 font-medium">New Semester Enrollment Window</div>
-                <div className="text-[10px] text-slate-500 mt-0.5">Online document verification active</div>
-              </div>
-              <div className="p-2.5 rounded-lg bg-slate-950/60 border border-slate-800/70">
-                <div className="text-slate-300 font-medium">Fee Installment Reminders Dispatched</div>
-                <div className="text-[10px] text-slate-500 mt-0.5">SMS & In-app notifications sent to parents</div>
-              </div>
-              <div className="p-2.5 rounded-lg bg-slate-950/60 border border-slate-800/70">
-                <div className="text-slate-300 font-medium">Academic Passport Sync Complete</div>
-                <div className="text-[10px] text-slate-500 mt-0.5">Verified certificates updated</div>
-              </div>
-            </div>
-          </div>
+          {/* Notice & Message Circulation Center */}
+          <NoticeBroadcastPanel compact />
         </div>
       </div>
     </div>

@@ -26,8 +26,15 @@ export function ParentPortalView({
     tab: "PLATFORM" | "DASHBOARD" | "ACADEMICS" | "PASSPORT" | "FEES" | "OPERATIONS" | "ADVANCED" | "SETTINGS" | "WEBSITE"
   ) => void;
 }) {
-  const { currentInstitution, students, fees, activeStudentId } = usePlatform();
+  const { currentInstitution, students, fees, activeStudentId, campusNotices } = usePlatform();
   const student = students.find((s) => s.id === activeStudentId) || students[0];
+  const parentNotices = campusNotices.filter(
+    (n) =>
+      n.institutionId === student.currentInstitutionId &&
+      (n.audience === "ALL" ||
+        n.audience === "PARENTS" ||
+        (n.audience === "CLASS" && n.targetClassOrCourse === student.currentProgramOrClass))
+  );
   const studentFees = fees.filter((f) => f.studentId === student.id);
   const parentFeeInvoices = [...studentFees].sort((left, right) => {
     if (left.status === "PAID" && right.status !== "PAID") return -1;
@@ -75,7 +82,7 @@ export function ParentPortalView({
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-6 pt-5 border-t border-slate-800/80">
           <div className="bg-slate-950/60 p-3.5 rounded-xl border border-slate-800">
             <div className="flex items-center justify-between text-xs text-slate-400 mb-1">
-              <span>Today's Morning Gate Entry</span>
+              <span>Today&apos;s Morning Gate Entry</span>
               <CheckCircle2 className="w-4 h-4 text-emerald-400" />
             </div>
             <div className="font-bold text-white text-sm">Present at 08:14 AM</div>
@@ -151,6 +158,33 @@ export function ParentPortalView({
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Left Column: Recent Attendance & Grades */}
         <div className="lg:col-span-2 space-y-5">
+          {/* School / College Circulated Notices & Messages */}
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-3">
+            <h3 className="text-sm font-bold text-white flex items-center gap-1.5">
+              <MessageSquare className="w-4 h-4 text-amber-400" />
+              School & College Notices ({parentNotices.length})
+            </h3>
+            {parentNotices.length === 0 ? (
+              <p className="text-xs text-slate-400">No new circulars or messages for your ward.</p>
+            ) : (
+              <div className="space-y-2.5 text-xs">
+                {parentNotices.slice(0, 5).map((notice) => (
+                  <div
+                    key={notice.id}
+                    className="p-3 rounded-xl bg-slate-950/60 border border-slate-800 space-y-1"
+                  >
+                    <div className="font-bold text-white">{notice.title}</div>
+                    <p className="text-slate-300 leading-relaxed">{notice.message}</p>
+                    <div className="text-[10px] text-slate-400 flex items-center justify-between pt-1">
+                      <span>{notice.sentBy}</span>
+                      <span>{notice.createdAt}</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
           <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5">
             <h2 className="text-sm font-bold text-white mb-3 flex items-center justify-between">
               <span>Recent 7-Day Roll Call History</span>
@@ -182,6 +216,33 @@ export function ParentPortalView({
             </div>
           </div>
 
+          {/* School / College Circulated Notices & Messages */}
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-3">
+            <h3 className="text-sm font-bold text-white flex items-center gap-1.5">
+              <MessageSquare className="w-4 h-4 text-amber-400" />
+              School & College Notices ({parentNotices.length})
+            </h3>
+            {parentNotices.length === 0 ? (
+              <p className="text-xs text-slate-400">No new circulars or messages for your ward.</p>
+            ) : (
+              <div className="space-y-2.5 text-xs">
+                {parentNotices.slice(0, 5).map((notice) => (
+                  <div
+                    key={notice.id}
+                    className="p-3 rounded-xl bg-slate-950/60 border border-slate-800 space-y-1"
+                  >
+                    <div className="font-bold text-white">{notice.title}</div>
+                    <p className="text-slate-300 leading-relaxed">{notice.message}</p>
+                    <div className="text-[10px] text-slate-400 flex items-center justify-between pt-1">
+                      <span>{notice.sentBy}</span>
+                      <span>{notice.createdAt}</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
           <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5">
             <h2 className="text-sm font-bold text-white mb-3">Academic Term Marks & Report Card</h2>
             <div className="space-y-2 text-xs">
@@ -207,13 +268,40 @@ export function ParentPortalView({
 
         {/* Right Column: Communications & Campus Contacts */}
         <div className="space-y-4">
+          {/* School / College Circulated Notices & Messages */}
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-3">
+            <h3 className="text-sm font-bold text-white flex items-center gap-1.5">
+              <MessageSquare className="w-4 h-4 text-amber-400" />
+              School & College Notices ({parentNotices.length})
+            </h3>
+            {parentNotices.length === 0 ? (
+              <p className="text-xs text-slate-400">No new circulars or messages for your ward.</p>
+            ) : (
+              <div className="space-y-2.5 text-xs">
+                {parentNotices.slice(0, 5).map((notice) => (
+                  <div
+                    key={notice.id}
+                    className="p-3 rounded-xl bg-slate-950/60 border border-slate-800 space-y-1"
+                  >
+                    <div className="font-bold text-white">{notice.title}</div>
+                    <p className="text-slate-300 leading-relaxed">{notice.message}</p>
+                    <div className="text-[10px] text-slate-400 flex items-center justify-between pt-1">
+                      <span>{notice.sentBy}</span>
+                      <span>{notice.createdAt}</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
           <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5">
             <h3 className="text-sm font-bold text-white mb-3 flex items-center gap-1.5">
               <MessageSquare className="w-4 h-4 text-indigo-400" />
               Teacher & Mentor Communication
             </h3>
             <p className="text-xs text-slate-400 mb-3">
-              Direct connection with your child's class mentor and subject teachers.
+              Direct connection with your child&apos;s class mentor and subject teachers.
             </p>
 
             <div className="space-y-3 text-xs">

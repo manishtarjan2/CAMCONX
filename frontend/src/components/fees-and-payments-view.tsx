@@ -183,12 +183,28 @@ export function FeesAndPaymentsView() {
     setTimeout(() => setShowBillToast(false), 3000);
   };
 
+  const personalTransactions = campusTransactions.filter(
+    (fee) => fee.studentId === activeStudentId
+  );
+  const personalBilled = personalTransactions.reduce((sum, fee) => sum + fee.amount, 0);
+  const personalPaid = personalTransactions
+    .filter((fee) => fee.status === "PAID")
+    .reduce((sum, fee) => sum + fee.amount, 0);
+  const personalDue = personalTransactions
+    .filter((fee) => fee.status !== "PAID")
+    .reduce((sum, fee) => sum + fee.amount, 0);
+  const personalReceiptsCount = personalTransactions.filter(
+    (fee) => fee.status === "PAID"
+  ).length;
+
   const campusFees = campusTransactions.filter(
     (fee) =>
       (!isPersonalFeeViewer || fee.studentId === activeStudentId) &&
       (filterStatus === "ALL" || fee.status === filterStatus) &&
       (!normalizedSearch ||
+        fee.id.toLowerCase().includes(normalizedSearch) ||
         fee.title.toLowerCase().includes(normalizedSearch) ||
+        (fee.receiptNo || "").toLowerCase().includes(normalizedSearch) ||
         matchingStudentIds.has(fee.studentId)),
   );
 
@@ -670,7 +686,9 @@ export function FeesAndPaymentsView() {
                 : "Fee Structure, Student Accounts & Receipts"}
           </h1>
           <p className="text-xs text-slate-400 mt-1">
-            Student fee accounts, payment status, invoices, and receipt management.
+            {isPersonalFeeViewer
+              ? "View your fee invoices, pay pending dues online, and download official payment receipts."
+              : "Student fee accounts, payment status, invoices, and receipt management."}
           </p>
         </div>
 
@@ -743,9 +761,10 @@ export function FeesAndPaymentsView() {
               </span>
             </>
           ) : (
-            <div className="rounded-xl border border-slate-800 bg-slate-950 px-3 py-2 text-right">
+            <div className="rounded-xl border border-slate-800 bg-slate-950 px-3.5 py-2 text-right">
               <div className="text-[10px] uppercase text-slate-500">Your Account</div>
               <div className="text-xs font-semibold text-indigo-300">{currentUser?.fullName}</div>
+              <div className="text-[10px] font-mono text-slate-400">{activeStudentId}</div>
             </div>
           )}
         </div>
@@ -775,78 +794,104 @@ export function FeesAndPaymentsView() {
         </section>
       )}
 
-      {/* Filter and Search Bar */}
-      {!isPersonalFeeViewer && (
-        <div className="flex flex-col gap-3 rounded-xl border border-slate-800 bg-slate-900 p-3.5 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex min-w-0 flex-1 gap-2">
-            <div className="relative min-w-0 flex-1 sm:max-w-md">
-              <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-500" />
-              <input
-                type="text"
-                aria-label="Search fee invoices and students"
-                placeholder="Search name, CAM ID, roll no, class, branch, section, or invoice..."
-                value={searchQuery}
-                onChange={(event) => {
-                  setSearchQuery(event.target.value);
-                  setSelectedStudentId(null);
-                  setStudentLookupError(null);
-                }}
-                className="w-full rounded-lg border border-slate-800 bg-slate-950 py-1.5 pl-9 pr-3 text-xs text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none"
-              />
-              {isFeeAdministrator && normalizedSearch && !selectedStudentId && studentMatches.length > 0 && (
-                <div className="absolute left-0 right-0 top-full z-20 mt-1 max-h-56 overflow-y-auto rounded-lg border border-slate-700 bg-slate-900 p-1 shadow-xl">
-                  {studentMatches.slice(0, 8).map((student) => (
-                    <button
-                      type="button"
-                      key={student.id}
-                      onClick={() => selectStudentForAccount(student)}
-                      className="flex w-full items-center justify-between gap-3 rounded-md px-3 py-2 text-left text-xs hover:bg-slate-800"
-                    >
-                      <span className="min-w-0">
-                        <span className="block truncate font-semibold text-white">{student.fullName}</span>
-                        <span className="font-mono text-indigo-300">{student.id}</span>
-                      </span>
-                      <span className="shrink-0 text-slate-400">{student.rollNo}</span>
-                    </button>
-                  ))}
-                </div>
-              )}
+      {isPersonalFeeViewer && (
+        <section aria-label="My fee summary" className="grid grid-cols-2 gap-3 md:grid-cols-4">
+          {[
+            { label: "Total Billed", value: formatCurrency(personalBilled), icon: DollarSign, tone: "text-indigo-500" },
+            { label: "Total Paid", value: formatCurrency(personalPaid), icon: CheckCircle2, tone: "text-emerald-500" },
+            { label: "Pending Dues", value: formatCurrency(personalDue), icon: AlertCircle, tone: personalDue > 0 ? "text-amber-500" : "text-emerald-500" },
+            { label: "Paid Receipts", value: `${personalReceiptsCount}`, icon: Receipt, tone: "text-sky-500" },
+          ].map(({ label, value, icon: Icon, tone }) => (
+            <div
+              key={label}
+              className="rounded-xl border border-slate-800 bg-slate-900 p-4 shadow-sm"
+            >
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-xs font-semibold uppercase tracking-wide text-slate-400">
+                  {label}
+                </span>
+                <Icon className={`h-4 w-4 ${tone}`} />
+              </div>
+              <p className="mt-2 text-xl font-bold text-white font-mono">{value}</p>
             </div>
-            {isFeeAdministrator && (
-              <button
-                type="button"
-                onClick={() => {
-                  setStudentLookupError(null);
-                  setScannerOpen(true);
-                }}
-                className="inline-flex shrink-0 items-center gap-2 rounded-lg bg-indigo-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-indigo-500"
-              >
-                <Camera className="h-4 w-4" />
-                <span className="hidden sm:inline">Scan ID Card</span>
-                <span className="sm:hidden">Scan ID</span>
-              </button>
+          ))}
+        </section>
+      )}
+
+      {/* Filter and Search Bar */}
+      <div className="flex flex-col gap-3 rounded-xl border border-slate-800 bg-slate-900 p-3.5 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex min-w-0 flex-1 gap-2">
+          <div className="relative min-w-0 flex-1 sm:max-w-md">
+            <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-500" />
+            <input
+              type="text"
+              aria-label="Search fee invoices and students"
+              placeholder={
+                isPersonalFeeViewer
+                  ? "Search by invoice ID, receipt ref, or fee description..."
+                  : "Search name, CAM ID, roll no, class, branch, section, or invoice..."
+              }
+              value={searchQuery}
+              onChange={(event) => {
+                setSearchQuery(event.target.value);
+                setSelectedStudentId(null);
+                setStudentLookupError(null);
+              }}
+              className="w-full rounded-lg border border-slate-800 bg-slate-950 py-1.5 pl-9 pr-3 text-xs text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none"
+            />
+            {isFeeAdministrator && normalizedSearch && !selectedStudentId && studentMatches.length > 0 && (
+              <div className="absolute left-0 right-0 top-full z-20 mt-1 max-h-56 overflow-y-auto rounded-lg border border-slate-700 bg-slate-900 p-1 shadow-xl">
+                {studentMatches.slice(0, 8).map((student) => (
+                  <button
+                    type="button"
+                    key={student.id}
+                    onClick={() => selectStudentForAccount(student)}
+                    className="flex w-full items-center justify-between gap-3 rounded-md px-3 py-2 text-left text-xs hover:bg-slate-800"
+                  >
+                    <span className="min-w-0">
+                      <span className="block truncate font-semibold text-white">{student.fullName}</span>
+                      <span className="font-mono text-indigo-300">{student.id}</span>
+                    </span>
+                    <span className="shrink-0 text-slate-400">{student.rollNo}</span>
+                  </button>
+                ))}
+              </div>
             )}
           </div>
-
-          <div className="flex items-center gap-2">
-            {(["ALL", "PAID", "PENDING", "OVERDUE"] as const).map((status) => (
-              <button
-                type="button"
-                key={status}
-                onClick={() => setFilterStatus(status)}
-                aria-pressed={filterStatus === status}
-                className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition ${
-                  filterStatus === status
-                    ? "border-indigo-600 bg-indigo-600 text-white shadow"
-                    : "border-slate-800 bg-slate-950 text-slate-400 hover:text-white"
-                }`}
-              >
-                {status}
-              </button>
-            ))}
-          </div>
+          {isFeeAdministrator && (
+            <button
+              type="button"
+              onClick={() => {
+                setStudentLookupError(null);
+                setScannerOpen(true);
+              }}
+              className="inline-flex shrink-0 items-center gap-2 rounded-lg bg-indigo-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-indigo-500"
+            >
+              <Camera className="h-4 w-4" />
+              <span className="hidden sm:inline">Scan ID Card</span>
+              <span className="sm:hidden">Scan ID</span>
+            </button>
+          )}
         </div>
-      )}
+
+        <div className="flex items-center gap-2 flex-wrap">
+          {(["ALL", "PAID", "PENDING", "OVERDUE"] as const).map((status) => (
+            <button
+              type="button"
+              key={status}
+              onClick={() => setFilterStatus(status)}
+              aria-pressed={filterStatus === status}
+              className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition ${
+                filterStatus === status
+                  ? "border-indigo-600 bg-indigo-600 text-white shadow"
+                  : "border-slate-800 bg-slate-950 text-slate-400 hover:text-white"
+              }`}
+            >
+              {status}
+            </button>
+          ))}
+        </div>
+      </div>
 
       {studentLookupError && (
         <p role="alert" className="flex items-center gap-2 text-sm text-rose-500">
@@ -961,6 +1006,18 @@ export function FeesAndPaymentsView() {
                     <td className="py-3.5 px-4">
                       <div className="font-bold text-white text-sm">{fee.title}</div>
                       <div className="font-mono text-slate-400 text-[11px]">{fee.id}</div>
+                      {fee.charges && fee.charges.length > 0 && (
+                        <div className="flex flex-wrap gap-1 mt-1">
+                          {fee.charges.map((charge) => (
+                            <span
+                              key={charge.id}
+                              className="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-300"
+                            >
+                              {charge.name}: {formatCurrency(charge.amount)}
+                            </span>
+                          ))}
+                        </div>
+                      )}
                     </td>
                     <td className="py-3.5 px-4">
                       <div className="font-medium text-slate-200">{fee.studentName}</div>
@@ -984,7 +1041,12 @@ export function FeesAndPaymentsView() {
                       </span>
                     </td>
                     <td className="py-3.5 px-4 font-mono text-[11px] text-slate-400">
-                      {fee.receiptNo || "—"}
+                      <div>{fee.receiptNo || "—"}</div>
+                      {fee.status === "PAID" && fee.paidDate && (
+                        <div className="text-[10px] text-emerald-400 mt-0.5">
+                          Paid {fee.paidDate}{fee.paymentMode ? ` • ${fee.paymentMode}` : ""}
+                        </div>
+                      )}
                     </td>
                     <td className="py-3.5 px-4 text-right">
                       {fee.status === "PAID" ? (
@@ -1008,16 +1070,38 @@ export function FeesAndPaymentsView() {
                           })}
                           className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium border border-slate-700 flex items-center gap-1 ml-auto"
                         >
-                          <Receipt className="w-3.5 h-3.5 text-emerald-400" /> Receipt
+                          <Receipt className="w-3.5 h-3.5 text-emerald-400" /> Download Receipt
                         </button>
                       ) : (
-                        <button
-                          onClick={() => setActivePaymentModal(fee)}
-                          className="px-3 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold shadow-md shadow-indigo-600/30 flex items-center gap-1 ml-auto"
-                        >
-                          <CreditCard className="w-3.5 h-3.5" />
-                          {isFeeAdministrator ? "Record Payment" : "Payment options"}
-                        </button>
+                        <div className="flex items-center justify-end gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setPdfLayoutRequest({
+                              title: "Choose the A4 print size",
+                              description: `Download the fee invoice for ${fee.studentName}.`,
+                              onSelect: async (layout) => {
+                                const logoWarning = await downloadFeeDocument(fee, "BILL", layout);
+                                if (logoWarning === false) return;
+                                setBillToastMessage(
+                                  `Fee invoice PDF downloaded.${logoWarning ? ` ${logoWarning}` : ""}`,
+                                );
+                                setBillToastIsError(false);
+                                setShowBillToast(true);
+                                setTimeout(() => setShowBillToast(false), 3500);
+                              },
+                            })}
+                            className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium border border-slate-700 flex items-center gap-1"
+                          >
+                            <Receipt className="w-3.5 h-3.5 text-indigo-400" /> Invoice PDF
+                          </button>
+                          <button
+                            onClick={() => setActivePaymentModal(fee)}
+                            className="px-3 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold shadow-md shadow-indigo-600/30 flex items-center gap-1"
+                          >
+                            <CreditCard className="w-3.5 h-3.5" />
+                            {isFeeAdministrator ? "Record Payment" : "Pay Now"}
+                          </button>
+                        </div>
                       )}
                     </td>
                   </tr>

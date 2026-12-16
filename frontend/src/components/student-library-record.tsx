@@ -136,52 +136,58 @@ export function StudentLibraryRecord({
   libraryBooks,
   fees,
   onReturnBook,
+  hideProfileDetails = false,
 }: {
   student: StudentRecord;
   loans: LibraryLoan[];
   libraryBooks: LibraryBook[];
   fees: FeeTransaction[];
   onReturnBook?: (loanId: string, title: string) => void;
+  hideProfileDetails?: boolean;
 }) {
   const sortedLoans = [...loans].sort((a, b) => b.issuedAt.localeCompare(a.issuedAt));
   const formatDate = (date: string) =>
     new Date(`${date.slice(0, 10)}T00:00:00`).toLocaleDateString();
 
   return (
-    <section className="space-y-4 rounded-2xl border border-slate-800 bg-slate-900 p-4">
+    <section className="space-y-4 rounded-2xl border border-slate-800 bg-slate-900 p-5">
       <div>
-        <h2 className="text-sm font-bold text-white">Student Profile & Book Issue History</h2>
+        <h2 className="text-sm font-bold text-white">
+          {hideProfileDetails ? "Issued Books & Loan History" : "Student Profile & Book Issue History"}
+        </h2>
         <p className="mt-1 text-xs text-slate-400">
           All book loans recorded for {student.fullName} ({student.id}).
         </p>
       </div>
 
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
-        {[
-          ["Student", student.fullName],
-          ["CAM Student ID", student.id],
-          ["Roll Number", student.rollNo],
-          ["Class / Program", student.currentProgramOrClass],
-          ["Campus", student.currentInstitutionName],
-          ["Enrollment", student.enrollmentStatus],
-          ["Attendance", `${student.attendancePercentage}%`],
-          ["Grade / CGPA", student.overallGradeOrCGPA],
-          ["Fee Status", `${student.feeStatus} · ₹${student.feeDueAmount.toLocaleString("en-IN")} due`],
-          ["Email", student.email],
-          ["Phone", student.phone],
-          ["Guardian", student.parentName],
-          ["Guardian Phone", student.parentPhone],
-          ["Date of Birth", student.dob],
-          ["Gender", student.gender],
-        ].map(([label, value]) => (
-          <div key={label} className="min-w-0 rounded-lg border border-slate-800 bg-slate-950/70 p-3">
-            <div className="text-[10px] text-slate-500">{label}</div>
-            <div className="mt-1 break-words font-medium text-slate-200">{value}</div>
-          </div>
-        ))}
-      </div>
+      {!hideProfileDetails && (
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
+          {[
+            ["Student", student.fullName],
+            ["CAM Student ID", student.id],
+            ["Roll Number", student.rollNo],
+            ["Class / Program", student.currentProgramOrClass],
+            ["Campus", student.currentInstitutionName],
+            ["Enrollment", student.enrollmentStatus],
+            ["Attendance", `${student.attendancePercentage}%`],
+            ["Grade / CGPA", student.overallGradeOrCGPA],
+            ["Fee Status", `${student.feeStatus} · ₹${student.feeDueAmount.toLocaleString("en-IN")} due`],
+            ["Email", student.email],
+            ["Phone", student.phone],
+            ["Guardian", student.parentName],
+            ["Guardian Phone", student.parentPhone],
+            ["Date of Birth", student.dob],
+            ["Gender", student.gender],
+          ].map(([label, value]) => (
+            <div key={label} className="min-w-0 rounded-lg border border-slate-800 bg-slate-950/70 p-3">
+              <div className="text-[10px] text-slate-500">{label}</div>
+              <div className="mt-1 break-words font-medium text-slate-200">{value}</div>
+            </div>
+          ))}
+        </div>
+      )}
 
-      <div className="space-y-2 border-t border-slate-800 pt-4">
+      <div className={`space-y-2 ${hideProfileDetails ? "" : "border-t border-slate-800 pt-4"}`}>
         <div className="flex items-center justify-between">
           <h3 className="text-xs font-bold text-white">Book Issues ({sortedLoans.length})</h3>
           <span className="text-[10px] text-slate-400">
@@ -229,7 +235,7 @@ export function StudentLibraryRecord({
                   <button
                     type="button"
                     onClick={() => onReturnBook(loan.id, title)}
-                    className="rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-xs font-semibold text-slate-200 hover:bg-slate-700"
+                    className="rounded-lg border border-amber-400 bg-gradient-to-r from-amber-400 via-yellow-400 to-amber-500 hover:from-amber-300 hover:to-yellow-400 px-3.5 py-2 text-xs font-bold text-slate-950 shadow-sm transition"
                   >
                     Return Book
                   </button>

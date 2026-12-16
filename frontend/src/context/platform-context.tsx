@@ -9,6 +9,7 @@ import {
   AdmissionInquiry,
   TransportRoute,
   HostelBlock,
+  HostelAllocation,
   LibraryBook,
   CampusAssignment,
   CollegePlacementDrive,
@@ -25,10 +26,17 @@ import {
   TimetableSlot,
   SubjectMarksSubmission,
   ClassResultDeclaration,
+  CampusNotice,
+  ExamCycle,
+  ExamSubjectAssignment,
 } from "@/types/campus";
 import {
   calculateLibraryFine,
+  deriveBookBarcode,
+  findBookByBarcodeOrIsbn,
+  getBookBarcode,
   LIBRARY_LOAN_PERIOD_DAYS,
+  normalizeBarcodeValue,
 } from "@/lib/library";
 import { getPlatformBillingPeriod } from "@/lib/platform-billing";
 import {
@@ -39,6 +47,7 @@ import {
   INITIAL_ADMISSIONS,
   INITIAL_ROUTES,
   INITIAL_HOSTELS,
+  INITIAL_HOSTEL_ALLOCATIONS,
   INITIAL_BOOKS,
   INITIAL_ASSIGNMENTS,
   INITIAL_PLACEMENTS,
@@ -48,6 +57,9 @@ import {
   INITIAL_TIMETABLE_SLOTS,
   INITIAL_MARKS_SUBMISSIONS,
   INITIAL_RESULT_DECLARATIONS,
+  INITIAL_CAMPUS_NOTICES,
+  INITIAL_EXAM_CYCLES,
+  INITIAL_EXAM_SUBJECT_ASSIGNMENTS,
 } from "@/lib/seed-data";
 
 interface PlatformContextType {
@@ -60,6 +72,16 @@ interface PlatformContextType {
   admissions: AdmissionInquiry[];
   transportRoutes: TransportRoute[];
   hostelBlocks: HostelBlock[];
+  hostelAllocations: HostelAllocation[];
+  allotHostelRoom: (data: Omit<HostelAllocation, "id" | "status">) => {
+    ok: boolean;
+    allocation?: HostelAllocation;
+    error?: string;
+  };
+  vacateHostelRoom: (allocationId: string) => void;
+  addHostelBlock: (
+    data: Omit<HostelBlock, "id" | "occupiedRooms" | "allocatedBeds">
+  ) => HostelBlock;
   libraryBooks: LibraryBook[];
   libraryLoans: LibraryLoan[];
   assignments: CampusAssignment[];
@@ -103,7 +125,7 @@ interface PlatformContextType {
   borrowBook: (bookId: string, studentId: string) => LibraryLoan | null;
   returnBook: (loanId: string) => LibraryLoan | null;
   createLibraryFineInvoice: (loanId: string) => FeeTransaction | null;
-  addNewBook: (book: Omit<LibraryBook, "id">) => void;
+  addNewBook: (book: Omit<LibraryBook, "id">) => { book: LibraryBook; merged: boolean };
   createAssignment: (data: Partial<CampusAssignment>) => void;
   applyForPlacementDrive: (driveId: string) => void;
   currentUser: AuthenticatedUser | null;
@@ -156,6 +178,40 @@ interface PlatformContextType {
     declareNow: boolean;
     announcementNote?: string;
   }) => ClassResultDeclaration;
+  campusNotices: CampusNotice[];
+  circulateCampusNotice: (data: {
+    title: string;
+    message: string;
+    category: CampusNotice["category"];
+    audience: CampusNotice["audience"];
+    targetClassOrCourse?: string;
+    publishToWebsite?: boolean;
+  }) => CampusNotice;
+  deleteCampusNotice: (noticeId: string) => void;
+  examCycles: ExamCycle[];
+  examSubjectAssignments: ExamSubjectAssignment[];
+  createExamCycle: (data: {
+    name: string;
+    maxInternal: number;
+    maxTheory: number;
+    startDate: string;
+    endDate: string;
+    targetDeclarationDate: string;
+    controllerName?: string;
+  }) => ExamCycle;
+  updateExamCycleStatus: (examId: string, status: ExamCycle["status"]) => void;
+  assignExamSubjectTeacher: (data: {
+    examId: string;
+    examTerm: string;
+    className: string;
+    subject: string;
+    facultyId: string;
+    facultyName: string;
+    examDate: string;
+    examTime: string;
+    room: string;
+  }) => ExamSubjectAssignment;
+  removeExamSubjectAssignment: (assignmentId: string) => void;
   updateInstitutionModules: (modules: Partial<Institution['modules']>) => void;
   updateInstitutionDetails: (data: Partial<Institution>) => void;
   updateFeeStructure: (structure: FeeStructure) => void;
@@ -192,6 +248,9 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
   const [admissions, setAdmissions] = useState<AdmissionInquiry[]>(INITIAL_ADMISSIONS);
   const [transportRoutes, setTransportRoutes] = useState<TransportRoute[]>(INITIAL_ROUTES);
   const [hostelBlocks, setHostelBlocks] = useState<HostelBlock[]>(INITIAL_HOSTELS);
+  const [hostelAllocations, setHostelAllocations] = useState<HostelAllocation[]>(
+    INITIAL_HOSTEL_ALLOCATIONS
+  );
   const [libraryBooks, setLibraryBooks] = useState<LibraryBook[]>(INITIAL_BOOKS);
   const [libraryLoans, setLibraryLoans] = useState<LibraryLoan[]>([]);
   const [assignments, setAssignments] = useState<CampusAssignment[]>(INITIAL_ASSIGNMENTS);
@@ -204,6 +263,11 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
   );
   const [classResultDeclarations, setClassResultDeclarations] = useState<ClassResultDeclaration[]>(
     INITIAL_RESULT_DECLARATIONS
+  );
+  const [campusNotices, setCampusNotices] = useState<CampusNotice[]>(INITIAL_CAMPUS_NOTICES);
+  const [examCycles, setExamCycles] = useState<ExamCycle[]>(INITIAL_EXAM_CYCLES);
+  const [examSubjectAssignments, setExamSubjectAssignments] = useState<ExamSubjectAssignment[]>(
+    INITIAL_EXAM_SUBJECT_ASSIGNMENTS
   );
   const [platformSubscriptionPrices, setPlatformSubscriptionPrices] =
     useState<PlatformSubscriptionPrices>({
@@ -786,12 +850,34 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
   };
 
   const addNewBook = (bookData: Omit<LibraryBook, "id">) => {
+    const resolvedBarcode = normalizeBarcodeValue(
+      bookData.barcode || deriveBookBarcode(bookData.isbn)
+    );
+    const existingMatch =
+      findBookByBarcodeOrIsbn(libraryBooks, resolvedBarcode) ||
+      (bookData.isbn.trim() ? findBookByBarcodeOrIsbn(libraryBooks, bookData.isbn) : undefined);
+
+    if (existingMatch) {
+      const mergedBook: LibraryBook = {
+        ...existingMatch,
+        barcode: getBookBarcode(existingMatch),
+        totalCopies: existingMatch.totalCopies + bookData.totalCopies,
+        availableCopies: existingMatch.availableCopies + bookData.availableCopies,
+      };
+      setLibraryBooks((prev) =>
+        prev.map((item) => (item.id === existingMatch.id ? mergedBook : item))
+      );
+      return { book: mergedBook, merged: true };
+    }
+
     const nextId = `CAM-LIB-${String(libraryBooks.length + 1).padStart(6, "0")}`;
     const newBook: LibraryBook = {
       ...bookData,
+      barcode: resolvedBarcode || deriveBookBarcode(bookData.isbn, nextId),
       id: nextId,
     };
     setLibraryBooks((prev) => [newBook, ...prev]);
+    return { book: newBook, merged: false };
   };
 
   const createAssignment = (data: Partial<CampusAssignment>) => {
@@ -1483,7 +1569,10 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
     announcementNote?: string;
   }): ClassResultDeclaration => {
     const existing = classResultDeclarations.find(
-      (decl) => decl.institutionId === currentInstitution.id && decl.className === data.className
+      (decl) =>
+        decl.institutionId === currentInstitution.id &&
+        decl.className === data.className &&
+        decl.examTerm === data.examTerm
     );
     const nowStamp = new Date().toISOString().replace("T", " ").slice(0, 16);
     const declaration: ClassResultDeclaration = {
@@ -1552,6 +1641,308 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
     return declaration;
   };
 
+  const circulateCampusNotice = (data: {
+    title: string;
+    message: string;
+    category: CampusNotice["category"];
+    audience: CampusNotice["audience"];
+    targetClassOrCourse?: string;
+    publishToWebsite?: boolean;
+  }): CampusNotice => {
+    const newNotice: CampusNotice = {
+      id: `NTC-${Date.now()}`,
+      institutionId: currentInstitution.id,
+      title: data.title.trim(),
+      message: data.message.trim(),
+      category: data.category,
+      audience: data.audience,
+      targetClassOrCourse:
+        data.audience === "CLASS" ? data.targetClassOrCourse : undefined,
+      sentBy: currentUser?.fullName || `${currentInstitution.name} Admin`,
+      sentByRole: currentUser?.role || activeRole,
+      createdAt: new Date().toISOString().replace("T", " ").slice(0, 16),
+      publishToWebsite: Boolean(data.publishToWebsite),
+    };
+
+    setCampusNotices((prev) => [newNotice, ...prev]);
+
+    if (newNotice.publishToWebsite) {
+      setInstitutions((prev) =>
+        prev.map((ins) =>
+          ins.id === currentInstitution.id
+            ? {
+                ...ins,
+                website: {
+                  ...ins.website,
+                  announcements: [
+                    `${newNotice.title}: ${newNotice.message}`,
+                    ...ins.website.announcements,
+                  ],
+                },
+              }
+            : ins
+        )
+      );
+    }
+
+    setAuditLogs((prev) => [
+      {
+        id: `AUD-${Math.floor(10000 + Math.random() * 90000)}`,
+        institutionId: currentInstitution.id,
+        timestamp: new Date().toISOString().replace("T", " ").slice(0, 19),
+        actor: newNotice.sentBy,
+        role: newNotice.sentByRole,
+        action: "CAMPUS_NOTICE_CIRCULATED",
+        targetResource: `[${newNotice.category}] ${newNotice.title} -> ${newNotice.audience}${
+          newNotice.targetClassOrCourse ? ` (${newNotice.targetClassOrCourse})` : ""
+        }`,
+        ipAddress: "127.0.0.1",
+        status: "SUCCESS",
+      },
+      ...prev,
+    ]);
+
+    return newNotice;
+  };
+
+  const deleteCampusNotice = (noticeId: string) => {
+    setCampusNotices((prev) => prev.filter((item) => item.id !== noticeId));
+  };
+
+  const createExamCycle = (data: {
+    name: string;
+    maxInternal: number;
+    maxTheory: number;
+    startDate: string;
+    endDate: string;
+    targetDeclarationDate: string;
+    controllerName?: string;
+  }): ExamCycle => {
+    const newExam: ExamCycle = {
+      id: `EXM-${String(examCycles.length + 1).padStart(3, "0")}`,
+      institutionId: currentInstitution.id,
+      name: data.name.trim(),
+      maxInternal: data.maxInternal,
+      maxTheory: data.maxTheory,
+      startDate: data.startDate,
+      endDate: data.endDate,
+      targetDeclarationDate: data.targetDeclarationDate,
+      status: "MARKS_OPEN",
+      controllerName: data.controllerName?.trim() || currentUser?.fullName || "Examination Controller",
+    };
+
+    setExamCycles((prev) => [newExam, ...prev]);
+
+    const classRecords = classes.filter((c) => c.institutionId === currentInstitution.id);
+    const defaultFaculty = faculty.find((f) => f.institutionId === currentInstitution.id) || faculty[0];
+    if (defaultFaculty && classRecords.length > 0) {
+      const generatedAssignments: ExamSubjectAssignment[] = [];
+      classRecords.forEach((cls) => {
+        cls.subjects.forEach((subject, idx) => {
+          const matchingFaculty =
+            faculty.find(
+              (f) =>
+                f.institutionId === currentInstitution.id &&
+                (f.assignedSubjects || []).some((sub) =>
+                  sub.toLowerCase().includes(subject.toLowerCase())
+                )
+            ) || defaultFaculty;
+          generatedAssignments.push({
+            id: `EXA-${Date.now()}-${cls.id}-${idx}`,
+            institutionId: currentInstitution.id,
+            examId: newExam.id,
+            examTerm: newExam.name,
+            className: cls.name,
+            subject,
+            facultyId: matchingFaculty.id,
+            facultyName: matchingFaculty.name,
+            examDate: newExam.startDate,
+            examTime: "09:00 AM - 12:00 PM",
+            room: cls.roomNumber,
+          });
+        });
+      });
+      if (generatedAssignments.length > 0) {
+        setExamSubjectAssignments((prev) => [...prev, ...generatedAssignments]);
+      }
+    }
+
+    setAuditLogs((prev) => [
+      {
+        id: `AUD-${Math.floor(10000 + Math.random() * 90000)}`,
+        institutionId: currentInstitution.id,
+        timestamp: new Date().toISOString().replace("T", " ").slice(0, 19),
+        actor: newExam.controllerName,
+        role: "INSTITUTION_ADMIN",
+        action: "EXAM_CYCLE_CREATED",
+        targetResource: `Exam "${newExam.name}" (${newExam.startDate} to ${newExam.endDate})`,
+        ipAddress: "127.0.0.1",
+        status: "SUCCESS",
+      },
+      ...prev,
+    ]);
+
+    return newExam;
+  };
+
+  const updateExamCycleStatus = (examId: string, status: ExamCycle["status"]) => {
+    setExamCycles((prev) =>
+      prev.map((exam) => (exam.id === examId ? { ...exam, status } : exam))
+    );
+  };
+
+  const assignExamSubjectTeacher = (data: {
+    examId: string;
+    examTerm: string;
+    className: string;
+    subject: string;
+    facultyId: string;
+    facultyName: string;
+    examDate: string;
+    examTime: string;
+    room: string;
+  }): ExamSubjectAssignment => {
+    const existing = examSubjectAssignments.find(
+      (item) =>
+        item.institutionId === currentInstitution.id &&
+        item.examTerm === data.examTerm &&
+        item.className === data.className &&
+        item.subject.toLowerCase() === data.subject.toLowerCase()
+    );
+
+    const nextItem: ExamSubjectAssignment = {
+      ...data,
+      id: existing?.id || `EXA-${Date.now()}`,
+      institutionId: currentInstitution.id,
+    };
+
+    setExamSubjectAssignments((prev) =>
+      existing
+        ? prev.map((item) => (item.id === existing.id ? nextItem : item))
+        : [...prev, nextItem]
+    );
+
+    setFaculty((prev) =>
+      prev.map((member) => {
+        if (member.id !== data.facultyId) return member;
+        const subjects = new Set(member.assignedSubjects || []);
+        subjects.add(data.subject);
+        const classList = new Set(member.assignedClassesOrCourses || []);
+        classList.add(data.className);
+        return {
+          ...member,
+          assignedSubjects: Array.from(subjects),
+          assignedClassesOrCourses: Array.from(classList),
+        };
+      })
+    );
+
+    return nextItem;
+  };
+
+  const allotHostelRoom = (
+    data: Omit<HostelAllocation, "id" | "status">
+  ): { ok: boolean; allocation?: HostelAllocation; error?: string } => {
+    const cleanRoom = data.roomNumber.trim().toUpperCase();
+    if (!cleanRoom) {
+      return { ok: false, error: "Enter a room number to allot." };
+    }
+
+    const bedOccupiedByOther = hostelAllocations.find(
+      (item) =>
+        item.status === "ACTIVE" &&
+        item.blockId === data.blockId &&
+        item.floor === data.floor &&
+        item.roomNumber.toUpperCase() === cleanRoom &&
+        item.bedCode === data.bedCode &&
+        item.studentId !== data.studentId
+    );
+    if (bedOccupiedByOther) {
+      const occupant = students.find((s) => s.id === bedOccupiedByOther.studentId);
+      return {
+        ok: false,
+        error: `${data.bedCode} in Room ${cleanRoom} (${data.floor}) is already allotted to ${occupant?.fullName || bedOccupiedByOther.studentId}. Choose another bed or room.`,
+      };
+    }
+
+    const existingStudentActive = hostelAllocations.find(
+      (item) => item.status === "ACTIVE" && item.studentId === data.studentId
+    );
+
+    const newAllocation: HostelAllocation = {
+      ...data,
+      roomNumber: cleanRoom,
+      id: `CAM-RM-${String(hostelAllocations.length + 1).padStart(6, "0")}`,
+      status: "ACTIVE",
+    };
+
+    setHostelAllocations((prev) => [
+      newAllocation,
+      ...prev.map((item) =>
+        item.status === "ACTIVE" && item.studentId === data.studentId
+          ? { ...item, status: "VACATED" as const }
+          : item
+      ),
+    ]);
+
+    setHostelBlocks((prev) =>
+      prev.map((block) => {
+        const wasHere = existingStudentActive?.blockId === block.id;
+        const isHere = data.blockId === block.id;
+        if (!wasHere && !isHere) return block;
+        const bedDelta = (isHere ? 1 : 0) - (wasHere ? 1 : 0);
+        const nextBeds = Math.max(0, Math.min(block.totalBeds, block.allocatedBeds + bedDelta));
+        const nextRooms = Math.max(
+          0,
+          Math.min(block.totalRooms, block.occupiedRooms + (bedDelta > 0 ? 1 : 0))
+        );
+        return {
+          ...block,
+          allocatedBeds: nextBeds,
+          occupiedRooms: nextRooms,
+        };
+      })
+    );
+
+    return { ok: true, allocation: newAllocation };
+  };
+
+  const vacateHostelRoom = (allocationId: string) => {
+    const target = hostelAllocations.find((item) => item.id === allocationId && item.status === "ACTIVE");
+    if (!target) return;
+
+    setHostelAllocations((prev) =>
+      prev.map((item) => (item.id === allocationId ? { ...item, status: "VACATED" } : item))
+    );
+    setHostelBlocks((prev) =>
+      prev.map((block) =>
+        block.id === target.blockId
+          ? {
+              ...block,
+              allocatedBeds: Math.max(0, block.allocatedBeds - 1),
+            }
+          : block
+      )
+    );
+  };
+
+  const addHostelBlock = (
+    data: Omit<HostelBlock, "id" | "occupiedRooms" | "allocatedBeds">
+  ): HostelBlock => {
+    const newBlock: HostelBlock = {
+      ...data,
+      id: `CAM-HST-${String(hostelBlocks.length + 1).padStart(6, "0")}`,
+      occupiedRooms: 0,
+      allocatedBeds: 0,
+    };
+    setHostelBlocks((prev) => [...prev, newBlock]);
+    return newBlock;
+  };
+
+  const removeExamSubjectAssignment = (assignmentId: string) => {
+    setExamSubjectAssignments((prev) => prev.filter((item) => item.id !== assignmentId));
+  };
+
   return (
     <PlatformContext.Provider
       value={{
@@ -1564,6 +1955,10 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
         admissions,
         transportRoutes,
         hostelBlocks,
+        hostelAllocations,
+        allotHostelRoom,
+        vacateHostelRoom,
+        addHostelBlock,
         libraryBooks,
         libraryLoans,
         assignments,
@@ -1606,6 +2001,15 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
         classResultDeclarations,
         submitClassSubjectMarks,
         announceClassResultDeclaration,
+        campusNotices,
+        circulateCampusNotice,
+        deleteCampusNotice,
+        examCycles,
+        examSubjectAssignments,
+        createExamCycle,
+        updateExamCycleStatus,
+        assignExamSubjectTeacher,
+        removeExamSubjectAssignment,
         updateInstitutionModules,
         updateInstitutionDetails: (data: Partial<Institution>) => {
           setInstitutions((prev) =>

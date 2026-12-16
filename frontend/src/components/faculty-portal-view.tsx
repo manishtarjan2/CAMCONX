@@ -8,23 +8,21 @@ import {
   getDefaultWeekdayKey,
   WeekdayKey,
 } from "@/lib/student-schedule";
+import { NoticeBroadcastPanel } from "./notice-broadcast-panel";
 import {
-  GraduationCap,
+  Bell,
   Calendar,
-  Clock,
-  CheckCircle2,
-  XCircle,
-  BookOpen,
-  FileText,
-  UploadCloud,
-  Send,
-  Award,
-  Users,
-  Search,
   Check,
-  AlertCircle,
+  CheckCircle2,
+  ClipboardCheck,
+  Clock,
   FileCheck2,
+  FileText,
+  GraduationCap,
   Plus,
+  Send,
+  UploadCloud,
+  XCircle,
 } from "lucide-react";
 
 export function FacultyPortalView() {
@@ -36,35 +34,51 @@ export function FacultyPortalView() {
     classes,
     assignments,
     timetableSlots,
+    examCycles,
+    examSubjectAssignments,
     subjectMarksSubmissions,
     classResultDeclarations,
+    campusNotices,
     submitClassSubjectMarks,
     createAssignment,
     updateStudentAttendance,
   } = usePlatform();
-  const [activeSubTab, setActiveSubTab] = useState<"TIMETABLE" | "ATTENDANCE" | "ASSIGNMENTS" | "GRADEBOOK">(
-    "TIMETABLE"
-  );
+
+  const [activeSubTab, setActiveSubTab] = useState<
+    "TIMETABLE" | "ATTENDANCE" | "ASSIGNMENTS" | "GRADEBOOK" | "NOTICES"
+  >("TIMETABLE");
+
   const activeFaculty =
     faculty.find((f) => f.id === currentUser?.camId) ||
     faculty.find((f) => f.institutionId === currentInstitution.id) ||
     faculty[0];
+
   const campusClasses = classes.filter((c) => c.institutionId === currentInstitution.id);
+  const campusStudents = students.filter((s) => s.currentInstitutionId === currentInstitution.id);
+  const campusExams = examCycles.filter((e) => e.institutionId === currentInstitution.id);
+  const openExam = campusExams.find((e) => e.status === "MARKS_OPEN") || campusExams[0];
+
   const [now, setNow] = useState<Date>(() => new Date());
-  const [selectedDayKey, setSelectedDayKey] = useState<WeekdayKey>(() => getDefaultWeekdayKey(new Date()));
+  const [selectedDayKey, setSelectedDayKey] = useState<WeekdayKey>(() =>
+    getDefaultWeekdayKey(new Date())
+  );
   const [selectedSubject, setSelectedSubject] = useState(
-    activeFaculty?.assignedSubjects?.[0] || "Mathematics"
+    activeFaculty?.assignedSubjects?.[0] || campusClasses[0]?.subjects[0] || "Mathematics"
   );
   const [selectedClass, setSelectedClass] = useState(
     activeFaculty?.assignedClassesOrCourses?.[0] || campusClasses[0]?.name || "Class 10 - Section A"
   );
-  const [examTerm, setExamTerm] = useState("Term 1 / Mid-Term 2026");
-  const [marksDrafts, setMarksDrafts] = useState<Record<string, { internal: number; exam: number }>>({});
+  const [examTerm, setExamTerm] = useState(openExam?.name || "Term 1 / Mid-Term 2026");
+  const [marksDrafts, setMarksDrafts] = useState<
+    Record<string, { internal: number; exam: number }>
+  >({});
   const [marksSuccessBanner, setMarksSuccessBanner] = useState<string | null>(null);
+  const [attendanceToast, setAttendanceToast] = useState<string | null>(null);
+
   const [assignmentTitle, setAssignmentTitle] = useState("");
   const [assignmentDesc, setAssignmentDesc] = useState("");
   const [assignmentPoints, setAssignmentPoints] = useState(100);
-  const [assignmentDueDate, setAssignmentDueDate] = useState("2026-10-30");
+  const [assignmentDueDate, setAssignmentDueDate] = useState("2026-12-24");
   const [showCreatedToast, setShowCreatedToast] = useState(false);
 
   useEffect(() => {
@@ -73,9 +87,6 @@ export function FacultyPortalView() {
   }, []);
 
   const isCollege = currentInstitution.type === "COLLEGE";
-  const campusStudents = students.filter((s) => s.currentInstitutionId === currentInstitution.id);
-  const campusAssignments = assignments;
-
   const todayBanner = formatTodayBanner(now);
   const weekDays = buildStudentWeekDays(now);
   const selectedDay = weekDays.find((d) => d.key === selectedDayKey) || weekDays[0];
@@ -101,19 +112,67 @@ export function FacultyPortalView() {
       : [
           {
             period: "Period 1 (08:30 - 09:15 AM)",
-            subject: activeFaculty?.assignedSubjects?.[0] || (isCollege ? "Distributed Cloud Systems" : "Mathematics"),
-            batch: activeFaculty?.assignedClassesOrCourses?.[0] || (isCollege ? "B.Tech CSE 6th Sem" : "Class 10 - Section A"),
+            subject:
+              activeFaculty?.assignedSubjects?.[0] ||
+              (isCollege ? "Distributed Cloud Systems" : "Mathematics"),
+            batch:
+              activeFaculty?.assignedClassesOrCourses?.[0] ||
+              (isCollege ? "B.Tech Computer Science & AI (6th Semester)" : "Class 10 - Section A"),
             room: "Hall B-204",
             status: selectedDay.isPast ? "Completed" : selectedDay.isToday ? "Completed" : "Scheduled",
           },
           {
             period: "Period 2 (09:20 - 10:05 AM)",
-            subject: activeFaculty?.assignedSubjects?.[1] || (isCollege ? "Advanced Algorithms" : "Advanced Algebra"),
-            batch: activeFaculty?.assignedClassesOrCourses?.[1] || (isCollege ? "B.Tech CSE 4th Sem" : "Class 10 - Section B"),
-            room: "Room 102",
+            subject:
+              activeFaculty?.assignedSubjects?.[1] ||
+              (isCollege ? "Deep Neural Networks & Computer Vision" : "Science"),
+            batch:
+              activeFaculty?.assignedClassesOrCourses?.[1] ||
+              (isCollege ? "B.Tech Computer Science (1st Sem)" : "Class 10 - Section B"),
+            room: "AI Lab 3",
             status: selectedDay.isPast ? "Completed" : selectedDay.isToday ? "Ongoing" : "Scheduled",
           },
         ];
+
+  const activeExamObj = campusExams.find((e) => e.name === examTerm) || openExam;
+  const activeExamTerm = activeExamObj?.name || examTerm;
+
+  const myOpenExamAssignments = openExam
+    ? examSubjectAssignments.filter(
+        (a) =>
+          a.institutionId === currentInstitution.id &&
+          a.examTerm === openExam.name &&
+          a.facultyId === activeFaculty?.id
+      )
+    : [];
+
+  const pendingMarksheetsCount = myOpenExamAssignments.filter(
+    (assign) =>
+      !subjectMarksSubmissions.some(
+        (s) =>
+          s.institutionId === currentInstitution.id &&
+          s.examTerm === assign.examTerm &&
+          s.className === assign.className &&
+          s.subject.toLowerCase() === assign.subject.toLowerCase()
+      )
+  ).length;
+
+  const teacherNotices = campusNotices.filter(
+    (n) =>
+      n.institutionId === currentInstitution.id &&
+      (n.audience === "ALL" || n.audience === "FACULTY")
+  );
+
+  const campusAssignments = assignments.filter(
+    (a) => !a.institutionId || a.institutionId === currentInstitution.id
+  );
+
+  const allTeacherSubjectOptions = Array.from(
+    new Set([
+      ...(activeFaculty?.assignedSubjects || []),
+      ...campusClasses.flatMap((c) => c.subjects),
+    ])
+  );
 
   const handlePostAssignment = (e: React.FormEvent) => {
     e.preventDefault();
@@ -121,9 +180,9 @@ export function FacultyPortalView() {
 
     createAssignment({
       institutionId: currentInstitution.id,
-      title: assignmentTitle,
+      title: assignmentTitle.trim(),
       subject: selectedSubject,
-      targetClassOrCourse: isCollege ? "B.Tech CSE - 6th Sem" : "Class 10 - Section A",
+      targetClassOrCourse: selectedClass,
       assignedBy: activeFaculty?.name || "Faculty Portal",
       dueDate: assignmentDueDate,
       maxMarks: assignmentPoints,
@@ -134,17 +193,18 @@ export function FacultyPortalView() {
     setAssignmentTitle("");
     setAssignmentDesc("");
     setShowCreatedToast(true);
-    setTimeout(() => setShowCreatedToast(false), 2500);
+    window.setTimeout(() => setShowCreatedToast(false), 2500);
   };
 
   return (
     <div className="space-y-6 animate-fadeIn">
-      {/* Faculty Hero Banner */}
-      <div className="bg-gradient-to-r from-slate-900 via-indigo-950/50 to-slate-900 border border-slate-800 rounded-2xl p-6 relative overflow-hidden">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+      {/* Clean Faculty Hero Banner */}
+      <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 relative overflow-hidden">
+        <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-indigo-500 via-sky-500 to-emerald-500" />
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pt-1">
           <div className="flex items-center gap-4">
-            <div className="w-14 h-14 rounded-2xl bg-indigo-600/30 border border-indigo-500/40 text-indigo-400 flex items-center justify-center font-bold text-xl shadow-lg">
-              <GraduationCap className="w-8 h-8" />
+            <div className="w-14 h-14 rounded-2xl bg-indigo-500/10 border border-indigo-500/30 text-indigo-400 flex items-center justify-center shrink-0">
+              <GraduationCap className="w-7 h-7" />
             </div>
             <div>
               <div className="flex items-center gap-2 mb-1 flex-wrap">
@@ -156,300 +216,466 @@ export function FacultyPortalView() {
                     {activeFaculty.id}
                   </span>
                 )}
-                <span className="text-xs text-slate-400">
-                  {currentInstitution.name}
-                </span>
+                <span className="text-xs text-slate-400">• {currentInstitution.name}</span>
               </div>
               <h1 className="text-2xl font-black text-white tracking-tight">
-                {activeFaculty?.name || "Teacher & Faculty Instruction Hub"}
+                {activeFaculty?.name || "Faculty Instruction Hub"}
               </h1>
               <p className="text-xs text-slate-400 mt-0.5">
-                {activeFaculty ? `${activeFaculty.designation} • ${activeFaculty.departmentOrWing}` : "Manage lesson periods, live roll-call attendance, coursework assignments, and gradebook evaluations."}
+                {activeFaculty
+                  ? `${activeFaculty.designation} • ${activeFaculty.departmentOrWing}`
+                  : "Manage classes, roll-call attendance, homework, and exam marksheets."}
               </p>
-              {activeFaculty?.assignedSubjects && activeFaculty.assignedSubjects.length > 0 && (
-                <div className="flex flex-wrap gap-1.5 mt-2">
-                  {activeFaculty.assignedSubjects.map((sub, idx) => (
-                    <span
-                      key={idx}
-                      className="text-[10px] px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-medium"
-                    >
-                      {sub}
-                    </span>
-                  ))}
-                </div>
-              )}
             </div>
           </div>
 
-          {/* Quick Sub-tab Navigation */}
-          <div className="flex items-center gap-1.5 bg-slate-950/80 p-1.5 rounded-xl border border-slate-800 self-start md:self-auto">
-            <button
-              onClick={() => setActiveSubTab("TIMETABLE")}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
-                activeSubTab === "TIMETABLE"
-                  ? "bg-indigo-600 text-white shadow"
-                  : "text-slate-400 hover:text-white"
-              }`}
-            >
-              Timetable & Schedule
-            </button>
-            <button
-              onClick={() => setActiveSubTab("ATTENDANCE")}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
-                activeSubTab === "ATTENDANCE"
-                  ? "bg-indigo-600 text-white shadow"
-                  : "text-slate-400 hover:text-white"
-              }`}
-            >
-              Take Attendance
-            </button>
-            <button
-              onClick={() => setActiveSubTab("ASSIGNMENTS")}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
-                activeSubTab === "ASSIGNMENTS"
-                  ? "bg-indigo-600 text-white shadow"
-                  : "text-slate-400 hover:text-white"
-              }`}
-            >
-              Assignments & Homework
-            </button>
-            <button
-              onClick={() => setActiveSubTab("GRADEBOOK")}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
-                activeSubTab === "GRADEBOOK"
-                  ? "bg-indigo-600 text-white shadow"
-                  : "text-slate-400 hover:text-white"
-              }`}
-            >
-              Gradebook
-            </button>
+          {activeFaculty?.assignedSubjects && activeFaculty.assignedSubjects.length > 0 && (
+            <div className="flex flex-wrap gap-1.5 md:max-w-md md:justify-end">
+              {activeFaculty.assignedSubjects.map((sub, idx) => (
+                <span
+                  key={idx}
+                  className="text-[11px] px-2.5 py-1 rounded-lg bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-medium"
+                >
+                  {sub}
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Teacher Quick Overview Strip */}
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mt-5 pt-5 border-t border-slate-800/80">
+          <button
+            type="button"
+            onClick={() => setActiveSubTab("TIMETABLE")}
+            className="text-left bg-slate-950/60 p-3 rounded-xl border border-slate-800/80 hover:border-indigo-500/40 transition"
+          >
+            <div className="text-[11px] text-slate-400">Today&apos;s Classes</div>
+            <div className="text-xl font-black text-indigo-400 mt-0.5">
+              {teacherSchedule.length} Periods
+            </div>
+            <div className="text-[10px] text-slate-400 truncate">{todayBanner.fullLabel}</div>
+          </button>
+
+          <div className="bg-slate-950/60 p-3 rounded-xl border border-slate-800/80">
+            <div className="text-[11px] text-slate-400">Assigned Classes & Subjects</div>
+            <div className="text-xl font-black text-white mt-0.5">
+              {activeFaculty?.assignedClassesOrCourses.length || campusClasses.length} Classes
+            </div>
+            <div className="text-[10px] text-slate-400">
+              {activeFaculty?.assignedSubjects?.length || 0} Subject(s) assigned
+            </div>
           </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              if (openExam) setExamTerm(openExam.name);
+              setActiveSubTab("GRADEBOOK");
+            }}
+            className="text-left bg-slate-950/60 p-3 rounded-xl border border-slate-800/80 hover:border-indigo-500/40 transition"
+          >
+            <div className="text-[11px] text-slate-400">Active Exam Marksheets</div>
+            <div
+              className={`text-xl font-black mt-0.5 ${
+                pendingMarksheetsCount > 0 ? "text-amber-400" : "text-emerald-400"
+              }`}
+            >
+              {pendingMarksheetsCount > 0 ? `${pendingMarksheetsCount} Pending` : "All Submitted"}
+            </div>
+            <div className="text-[10px] text-slate-400 truncate">
+              {openExam?.name || "No active exam"}
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveSubTab("NOTICES")}
+            className="text-left bg-slate-950/60 p-3 rounded-xl border border-slate-800/80 hover:border-indigo-500/40 transition"
+          >
+            <div className="text-[11px] text-slate-400">Campus Notices</div>
+            <div className="text-xl font-black text-sky-400 mt-0.5">
+              {teacherNotices.length} Active
+            </div>
+            <div className="text-[10px] text-slate-400">Circulars & Class Messages</div>
+          </button>
         </div>
       </div>
 
-      {/* SUBTAB: Timetable */}
+      {/* Single-Line Teacher Navigation Strip */}
+      <div className="flex items-center gap-2 bg-slate-900 p-1.5 rounded-xl border border-slate-800 overflow-x-auto">
+        <button
+          type="button"
+          onClick={() => setActiveSubTab("TIMETABLE")}
+          className={`px-3.5 py-2 rounded-lg text-xs font-semibold shrink-0 flex items-center gap-1.5 transition ${
+            activeSubTab === "TIMETABLE"
+              ? "bg-indigo-600 text-white shadow"
+              : "text-slate-400 hover:text-white"
+          }`}
+        >
+          <Calendar className="w-3.5 h-3.5" /> Timetable & Schedule
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveSubTab("ATTENDANCE")}
+          className={`px-3.5 py-2 rounded-lg text-xs font-semibold shrink-0 flex items-center gap-1.5 transition ${
+            activeSubTab === "ATTENDANCE"
+              ? "bg-indigo-600 text-white shadow"
+              : "text-slate-400 hover:text-white"
+          }`}
+        >
+          <CheckCircle2 className="w-3.5 h-3.5" /> Take Attendance
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveSubTab("ASSIGNMENTS")}
+          className={`px-3.5 py-2 rounded-lg text-xs font-semibold shrink-0 flex items-center gap-1.5 transition ${
+            activeSubTab === "ASSIGNMENTS"
+              ? "bg-indigo-600 text-white shadow"
+              : "text-slate-400 hover:text-white"
+          }`}
+        >
+          <FileText className="w-3.5 h-3.5" /> Assignments & Homework
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveSubTab("GRADEBOOK")}
+          className={`px-3.5 py-2 rounded-lg text-xs font-semibold shrink-0 flex items-center gap-1.5 transition ${
+            activeSubTab === "GRADEBOOK"
+              ? "bg-indigo-600 text-white shadow"
+              : "text-slate-400 hover:text-white"
+          }`}
+        >
+          <ClipboardCheck className="w-3.5 h-3.5" /> Exams & Marksheet Upload
+          {pendingMarksheetsCount > 0 && (
+            <span className="ml-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-300">
+              {pendingMarksheetsCount}
+            </span>
+          )}
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveSubTab("NOTICES")}
+          className={`px-3.5 py-2 rounded-lg text-xs font-semibold shrink-0 flex items-center gap-1.5 transition ${
+            activeSubTab === "NOTICES"
+              ? "bg-indigo-600 text-white shadow"
+              : "text-slate-400 hover:text-white"
+          }`}
+        >
+          <Bell className="w-3.5 h-3.5" /> Notices & Messages ({teacherNotices.length})
+        </button>
+      </div>
+
+      {/* SUBTAB 1: Timetable & Schedule */}
       {activeSubTab === "TIMETABLE" && (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <div className="lg:col-span-2 space-y-4">
-            <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                <div>
-                  <h2 className="text-sm font-bold text-white">
-                    Teaching Schedule ({selectedDay.fullLabel})
-                  </h2>
-                  <p className="text-xs text-slate-400 mt-0.5">
-                    Today: {todayBanner.fullLabel} • Assigned by {currentInstitution.name}
-                  </p>
-                </div>
-                <span className="text-xs font-normal text-emerald-400 bg-emerald-500/10 px-2.5 py-1 rounded border border-emerald-500/20 self-start sm:self-auto">
-                  {teacherSchedule.length} Periods {assignedDaySlots.length > 0 ? "(Admin Assigned)" : ""}
-                </span>
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <div className="lg:col-span-8 bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <h2 className="text-sm font-bold text-white">
+                  Teaching Schedule ({selectedDay.fullLabel})
+                </h2>
+                <p className="text-xs text-slate-400 mt-0.5">
+                  Today: {todayBanner.fullLabel} • Assigned by {currentInstitution.name}
+                </p>
               </div>
+              <span className="text-xs font-semibold text-emerald-400 bg-emerald-500/10 px-2.5 py-1 rounded-lg border border-emerald-500/20 self-start sm:self-auto">
+                {teacherSchedule.length} Periods {assignedDaySlots.length > 0 ? "(Admin Assigned)" : ""}
+              </span>
+            </div>
 
-              <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
-                {weekDays.map((day) => {
-                  const isSelected = day.key === selectedDay.key;
-                  return (
-                    <button
-                      key={day.key}
-                      type="button"
-                      onClick={() => setSelectedDayKey(day.key)}
-                      className={`p-2 rounded-xl border text-left transition ${
-                        isSelected
-                          ? "bg-indigo-600 border-indigo-500 text-white"
-                          : "bg-slate-950/60 border-slate-800 text-slate-300"
-                      }`}
-                    >
-                      <div className="text-[11px] font-bold">{day.shortDay}</div>
-                      <div className={`text-[10px] ${isSelected ? "text-indigo-100" : "text-slate-400"}`}>
-                        {day.shortDate}
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-
-              <div className="space-y-3">
-                {teacherSchedule.map((slot, i) => (
-                  <div
-                    key={i}
-                    className="p-4 rounded-xl bg-slate-950/60 border border-slate-800 flex items-center justify-between gap-4 hover:border-slate-700 transition"
+            <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
+              {weekDays.map((day) => {
+                const isSelected = day.key === selectedDay.key;
+                return (
+                  <button
+                    key={day.key}
+                    type="button"
+                    onClick={() => setSelectedDayKey(day.key)}
+                    className={`p-2 rounded-xl border text-left transition ${
+                      isSelected
+                        ? "bg-indigo-600 border-indigo-500 text-white shadow"
+                        : "bg-slate-950/60 border-slate-800 text-slate-300 hover:border-slate-700"
+                    }`}
                   >
-                    <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-xl bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 flex items-center justify-center font-bold text-xs">
-                        {i + 1}
-                      </div>
-                      <div>
-                        <div className="font-bold text-sm text-white">{slot.subject}</div>
-                        <div className="text-xs text-slate-400 flex flex-wrap items-center gap-2 mt-0.5">
-                          <span className="text-indigo-400 font-medium">{selectedDay.shortDay}, {selectedDay.formattedDate}</span>
-                          <span>•</span>
-                          <span>{slot.period}</span>
-                          <span>•</span>
-                          <span className="text-indigo-400 font-medium">{slot.batch}</span>
-                          <span>•</span>
-                          <span>{slot.room}</span>
-                        </div>
-                      </div>
+                    <div className="text-[11px] font-bold">{day.shortDay}</div>
+                    <div className={`text-[10px] ${isSelected ? "text-indigo-100" : "text-slate-400"}`}>
+                      {day.shortDate}
                     </div>
+                  </button>
+                );
+              })}
+            </div>
 
-                    <div className="flex items-center gap-3">
-                      <span
-                        className={`text-xs px-2.5 py-1 rounded-full font-semibold ${
-                          slot.status === "Completed"
-                            ? "bg-slate-800 text-slate-400"
-                            : slot.status === "Ongoing"
-                            ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 animate-pulse"
-                            : "bg-indigo-500/10 text-indigo-300"
-                        }`}
-                      >
-                        {slot.status}
-                      </span>
-                      {slot.status !== "Completed" && (
-                        <button
-                          onClick={() => {
-                            setSelectedSubject(slot.subject);
-                            setSelectedClass(slot.batch);
-                            setActiveSubTab("ATTENDANCE");
-                          }}
-                          className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium transition"
-                        >
-                          Mark Roll
-                        </button>
-                      )}
+            <div className="space-y-2.5">
+              {teacherSchedule.map((slot, i) => (
+                <div
+                  key={i}
+                  className="p-3.5 rounded-xl bg-slate-950/60 border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="w-9 h-9 rounded-xl bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 flex items-center justify-center font-bold text-xs shrink-0">
+                      {i + 1}
+                    </div>
+                    <div>
+                      <div className="font-bold text-sm text-white">{slot.subject}</div>
+                      <div className="text-xs text-slate-400 flex flex-wrap items-center gap-2 mt-0.5">
+                        <span className="text-indigo-400 font-medium">
+                          {selectedDay.shortDay}, {selectedDay.formattedDate}
+                        </span>
+                        <span>•</span>
+                        <span>{slot.period}</span>
+                        <span>•</span>
+                        <span className="text-slate-200 font-medium">{slot.batch}</span>
+                        <span>•</span>
+                        <span>{slot.room}</span>
+                      </div>
                     </div>
                   </div>
-                ))}
-              </div>
+
+                  <div className="flex items-center gap-2 self-end sm:self-center">
+                    <span
+                      className={`text-[11px] px-2.5 py-1 rounded-full font-semibold ${
+                        slot.status === "Completed"
+                          ? "bg-slate-800 text-slate-400"
+                          : slot.status === "Ongoing"
+                          ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
+                          : "bg-indigo-500/10 text-indigo-300"
+                      }`}
+                    >
+                      {slot.status}
+                    </span>
+                    {slot.status !== "Completed" && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedSubject(slot.subject);
+                          setSelectedClass(slot.batch);
+                          setActiveSubTab("ATTENDANCE");
+                        }}
+                        className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold transition"
+                      >
+                        Mark Roll
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))}
             </div>
           </div>
 
-          <div className="space-y-4">
-            <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5">
-              <h3 className="text-sm font-bold text-white mb-3">Teaching Workload & Metrics</h3>
-              <div className="space-y-3 text-xs">
-                <div className="flex justify-between items-center py-2 border-b border-slate-800">
-                  <span className="text-slate-400">Weekly Lecture Hours:</span>
-                  <span className="font-bold text-white">22 hrs / 24 hrs capacity</span>
+          <div className="lg:col-span-4 space-y-4">
+            {openExam && (
+              <div className="bg-slate-900 border-2 border-indigo-500/30 rounded-2xl p-5 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-indigo-500/15 text-indigo-400 border border-indigo-500/30">
+                    Active Exam Duty
+                  </span>
+                  <span className="text-[10px] text-slate-400 font-mono">
+                    Decl: {openExam.targetDeclarationDate}
+                  </span>
                 </div>
-                <div className="flex justify-between items-center py-2 border-b border-slate-800">
-                  <span className="text-slate-400">Enrolled Students under Mentorship:</span>
-                  <span className="font-bold text-indigo-400">{campusStudents.length} Students</span>
+                <div>
+                  <h3 className="text-sm font-bold text-white">{openExam.name}</h3>
+                  <p className="text-[11px] text-slate-400 mt-0.5">
+                    {openExam.startDate} → {openExam.endDate} • Max {openExam.maxInternal}+{openExam.maxTheory}
+                  </p>
                 </div>
-                <div className="flex justify-between items-center py-2 border-b border-slate-800">
-                  <span className="text-slate-400">Pending Assignment Grading:</span>
-                  <span className="font-bold text-amber-400">14 Submissions</span>
+                <div className="text-xs text-slate-300">
+                  Assigned: <strong className="text-white">{myOpenExamAssignments.length}</strong> subject(s) •{" "}
+                  <strong className={pendingMarksheetsCount > 0 ? "text-amber-400" : "text-emerald-400"}>
+                    {pendingMarksheetsCount} pending
+                  </strong>
                 </div>
-                <div className="flex justify-between items-center py-2">
-                  <span className="text-slate-400">Term Syllabus Completion:</span>
-                  <span className="font-bold text-emerald-400">78% Complete</span>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setExamTerm(openExam.name);
+                    if (myOpenExamAssignments[0]) {
+                      setSelectedClass(myOpenExamAssignments[0].className);
+                      setSelectedSubject(myOpenExamAssignments[0].subject);
+                    }
+                    setActiveSubTab("GRADEBOOK");
+                  }}
+                  className="w-full py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition"
+                >
+                  <UploadCloud className="w-3.5 h-3.5" />
+                  Upload Subject Marksheet
+                </button>
               </div>
-            </div>
+            )}
 
-            <div className="p-4 rounded-2xl bg-indigo-950/20 border border-indigo-500/20 text-xs text-indigo-300">
-              <p className="font-semibold mb-1">📢 Staff Academic Circular</p>
-              Mid-term examinations question bank submissions close on Friday at 5:00 PM. Please verify digital grading criteria in CAMCONX.
+            <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-2.5">
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-bold text-white flex items-center gap-1.5">
+                  <Bell className="w-4 h-4 text-amber-400" />
+                  Latest Campus Circular
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setActiveSubTab("NOTICES")}
+                  className="text-[11px] font-semibold text-indigo-400 hover:text-indigo-300"
+                >
+                  All ({teacherNotices.length})
+                </button>
+              </div>
+              {teacherNotices[0] ? (
+                <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-xs space-y-1">
+                  <div className="font-bold text-white">{teacherNotices[0].title}</div>
+                  <p className="text-slate-300 leading-relaxed">{teacherNotices[0].message}</p>
+                  <div className="text-[10px] text-slate-400">
+                    {teacherNotices[0].sentBy} • {teacherNotices[0].createdAt}
+                  </div>
+                </div>
+              ) : (
+                <p className="text-xs text-slate-400">No active circulars right now.</p>
+              )}
             </div>
           </div>
         </div>
       )}
 
-      {/* SUBTAB: Attendance */}
-      {activeSubTab === "ATTENDANCE" && (
-        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-5">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-800 pb-4">
-            <div>
-              <h2 className="text-base font-bold text-white">Daily Subject Roll-Call Register</h2>
-              <p className="text-xs text-slate-400">
-                Instantly mark student attendance. Recorded in realtime onto the learner&apos;s Permanent Academic Passport.
-              </p>
-            </div>
-            <div className="flex items-center gap-3">
-              <select
-                value={selectedSubject}
-                onChange={(e) => setSelectedSubject(e.target.value)}
-                className="bg-slate-950 border border-slate-700 text-white rounded-xl px-3 py-2 text-xs font-medium focus:outline-none"
-              >
-                <option value="Mathematics">Mathematics</option>
-                <option value="Distributed Systems">Distributed Cloud Systems</option>
-                <option value="Computer Science">Computer Science & Algorithms</option>
-                <option value="Physics">Physics & Electromagnetics</option>
-              </select>
-            </div>
-          </div>
+      {/* SUBTAB 2: Take Attendance */}
+      {activeSubTab === "ATTENDANCE" && (() => {
+        const attendanceStudents = campusStudents.filter(
+          (st) => st.currentProgramOrClass === selectedClass
+        );
+        const targetStudents = attendanceStudents.length > 0 ? attendanceStudents : campusStudents;
 
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-slate-950/60 text-slate-400 border-b border-slate-800">
-                <tr>
-                  <th className="p-3">Roll No & Student</th>
-                  <th className="p-3">Batch / Class</th>
-                  <th className="p-3">Overall Attendance</th>
-                  <th className="p-3 text-right">Action Roll Call</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-800/60">
-                {campusStudents.map((st) => (
-                  <tr key={st.id} className="hover:bg-slate-800/30 transition">
-                    <td className="p-3 flex items-center gap-3">
-                      <div className="w-8 h-8 rounded-lg bg-slate-800 border border-slate-700 flex items-center justify-center font-bold text-indigo-400">
-                        {st.fullName.charAt(0)}
-                      </div>
-                      <div>
-                        <div className="font-bold text-white">{st.fullName}</div>
-                        <div className="text-[10px] text-slate-400 font-mono">{st.id} • {st.rollNo}</div>
-                      </div>
-                    </td>
-                    <td className="p-3 text-slate-300 font-medium">{st.currentProgramOrClass}</td>
-                    <td className="p-3">
-                      <span className="font-bold text-emerald-400">{st.attendancePercentage}%</span>
-                      <span className="text-[10px] text-slate-500 ml-1.5">
-                        ({st.attendanceSummary.presentDays}/{st.attendanceSummary.totalDays} days)
-                      </span>
-                    </td>
-                    <td className="p-3 text-right">
-                      <div className="inline-flex items-center gap-1.5">
-                        <button
-                          onClick={() => updateStudentAttendance(st.id, selectedSubject, "Present")}
-                          className="px-2.5 py-1 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-xs font-semibold flex items-center gap-1 transition"
-                        >
-                          <CheckCircle2 className="w-3.5 h-3.5" /> Present
-                        </button>
-                        <button
-                          onClick={() => updateStudentAttendance(st.id, selectedSubject, "Absent")}
-                          className="px-2.5 py-1 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/30 text-xs font-semibold flex items-center gap-1 transition"
-                        >
-                          <XCircle className="w-3.5 h-3.5" /> Absent
-                        </button>
-                        <button
-                          onClick={() => updateStudentAttendance(st.id, selectedSubject, "Late")}
-                          className="px-2.5 py-1 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border border-amber-500/30 text-xs font-semibold flex items-center gap-1 transition"
-                        >
-                          <Clock className="w-3.5 h-3.5" /> Late
-                        </button>
-                      </div>
-                    </td>
+        return (
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-slate-800 pb-4">
+              <div>
+                <h2 className="text-base font-bold text-white">Daily Subject Roll-Call Register</h2>
+                <p className="text-xs text-slate-400 mt-0.5">
+                  Select your class and subject, then mark student attendance for {todayBanner.fullLabel}.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 text-xs">
+                <select
+                  value={selectedClass}
+                  onChange={(e) => setSelectedClass(e.target.value)}
+                  className="bg-slate-950 border border-slate-700 text-white rounded-xl px-3 py-2 font-medium"
+                >
+                  {campusClasses.map((cls) => (
+                    <option key={cls.id} value={cls.name}>
+                      {cls.name}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  value={selectedSubject}
+                  onChange={(e) => setSelectedSubject(e.target.value)}
+                  className="bg-slate-950 border border-slate-700 text-white rounded-xl px-3 py-2 font-medium"
+                >
+                  {allTeacherSubjectOptions.map((sub) => (
+                    <option key={sub} value={sub}>
+                      {sub}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            {attendanceToast && (
+              <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-xs text-emerald-300 flex items-center justify-between">
+                <span>{attendanceToast}</span>
+                <button
+                  type="button"
+                  onClick={() => setAttendanceToast(null)}
+                  className="text-[11px] underline"
+                >
+                  Dismiss
+                </button>
+              </div>
+            )}
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-slate-950/60 text-slate-400 border-b border-slate-800">
+                  <tr>
+                    <th className="p-3">Student & Roll No</th>
+                    <th className="p-3">Class / Batch</th>
+                    <th className="p-3">Overall Attendance</th>
+                    <th className="p-3 text-right">Mark Roll Call</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody className="divide-y divide-slate-800/60">
+                  {targetStudents.map((st) => (
+                    <tr key={st.id} className="hover:bg-slate-800/30 transition">
+                      <td className="p-3">
+                        <div className="font-bold text-white">{st.fullName}</div>
+                        <div className="text-[10px] text-slate-400 font-mono">
+                          {st.id} • {st.rollNo}
+                        </div>
+                      </td>
+                      <td className="p-3 text-slate-300">{st.currentProgramOrClass}</td>
+                      <td className="p-3">
+                        <span className="font-bold text-emerald-400">{st.attendancePercentage}%</span>
+                        <span className="text-[10px] text-slate-500 ml-1.5">
+                          ({st.attendanceSummary.presentDays}/{st.attendanceSummary.totalDays} days)
+                        </span>
+                      </td>
+                      <td className="p-3 text-right">
+                        <div className="inline-flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              updateStudentAttendance(st.id, selectedSubject, "Present");
+                              setAttendanceToast(
+                                `Marked ${st.fullName} Present for ${selectedSubject}.`
+                              );
+                            }}
+                            className="px-2.5 py-1 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-xs font-semibold inline-flex items-center gap-1"
+                          >
+                            <CheckCircle2 className="w-3.5 h-3.5" /> Present
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              updateStudentAttendance(st.id, selectedSubject, "Absent");
+                              setAttendanceToast(
+                                `Marked ${st.fullName} Absent for ${selectedSubject}.`
+                              );
+                            }}
+                            className="px-2.5 py-1 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/30 text-xs font-semibold inline-flex items-center gap-1"
+                          >
+                            <XCircle className="w-3.5 h-3.5" /> Absent
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              updateStudentAttendance(st.id, selectedSubject, "Late");
+                              setAttendanceToast(
+                                `Marked ${st.fullName} Late for ${selectedSubject}.`
+                              );
+                            }}
+                            className="px-2.5 py-1 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border border-amber-500/30 text-xs font-semibold inline-flex items-center gap-1"
+                          >
+                            <Clock className="w-3.5 h-3.5" /> Late
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
-      {/* SUBTAB: Assignments */}
+      {/* SUBTAB 3: Assignments & Homework */}
       {activeSubTab === "ASSIGNMENTS" && (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {/* Create Assignment Form */}
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <div className="lg:col-span-4 bg-slate-900 border border-slate-800 rounded-2xl p-5">
             <h2 className="text-sm font-bold text-white mb-3 flex items-center gap-1.5">
               <Plus className="w-4 h-4 text-indigo-400" /> Issue New Assignment
             </h2>
             {showCreatedToast && (
               <div className="p-3 mb-3 bg-emerald-500/10 border border-emerald-500/30 rounded-xl text-xs text-emerald-300 flex items-center gap-2">
                 <Check className="w-4 h-4 text-emerald-400" />
-                Assignment broadcasted to all enrolled students!
+                Assignment published to {selectedClass}.
               </div>
             )}
             <form onSubmit={handlePostAssignment} className="space-y-3 text-xs">
@@ -458,30 +684,50 @@ export function FacultyPortalView() {
                 <input
                   type="text"
                   required
-                  placeholder="e.g. Problem Set 4: Differential Calculus"
+                  placeholder="e.g. Problem Set 4: Neural Networks"
                   value={assignmentTitle}
                   onChange={(e) => setAssignmentTitle(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-white focus:outline-none focus:border-indigo-500"
+                  className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-white"
                 />
+              </div>
+
+              <div>
+                <label className="text-slate-300 block mb-1 font-semibold">Class / Batch</label>
+                <select
+                  value={selectedClass}
+                  onChange={(e) => setSelectedClass(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-white"
+                >
+                  {campusClasses.map((cls) => (
+                    <option key={cls.id} value={cls.name}>
+                      {cls.name}
+                    </option>
+                  ))}
+                </select>
               </div>
 
               <div className="grid grid-cols-2 gap-2">
                 <div>
                   <label className="text-slate-300 block mb-1 font-semibold">Subject</label>
-                  <input
-                    type="text"
+                  <select
                     value={selectedSubject}
                     onChange={(e) => setSelectedSubject(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-white focus:outline-none"
-                  />
+                    className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-white"
+                  >
+                    {allTeacherSubjectOptions.map((sub) => (
+                      <option key={sub} value={sub}>
+                        {sub}
+                      </option>
+                    ))}
+                  </select>
                 </div>
                 <div>
-                  <label className="text-slate-300 block mb-1 font-semibold">Points</label>
+                  <label className="text-slate-300 block mb-1 font-semibold">Max Marks</label>
                   <input
                     type="number"
                     value={assignmentPoints}
                     onChange={(e) => setAssignmentPoints(Number(e.target.value))}
-                    className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-white focus:outline-none"
+                    className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-white"
                   />
                 </div>
               </div>
@@ -492,48 +738,51 @@ export function FacultyPortalView() {
                   type="date"
                   value={assignmentDueDate}
                   onChange={(e) => setAssignmentDueDate(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-white focus:outline-none"
+                  className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-white"
                 />
               </div>
 
               <div>
-                <label className="text-slate-300 block mb-1 font-semibold">Instructions / Rubric</label>
+                <label className="text-slate-300 block mb-1 font-semibold">Instructions</label>
                 <textarea
                   rows={3}
-                  placeholder="Submission formats accepted: PDF, Jupyter Notebook, hand-written scans."
+                  placeholder="Accepted formats: PDF, Notebook, or scanned answer sheet."
                   value={assignmentDesc}
                   onChange={(e) => setAssignmentDesc(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-white focus:outline-none resize-none"
+                  className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-white resize-none"
                 />
               </div>
 
               <button
                 type="submit"
-                className="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold transition shadow-lg shadow-indigo-600/30 flex items-center justify-center gap-1.5"
+                className="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold flex items-center justify-center gap-1.5"
               >
-                <Send className="w-3.5 h-3.5" /> Publish to Class Portal
+                <Send className="w-3.5 h-3.5" /> Publish Assignment
               </button>
             </form>
           </div>
 
-          {/* Active Assignments List */}
-          <div className="lg:col-span-2 space-y-4">
-            <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5">
-              <h2 className="text-sm font-bold text-white mb-4">Class Coursework Directory ({campusAssignments.length})</h2>
-              <div className="space-y-3">
-                {campusAssignments.map((a) => (
+          <div className="lg:col-span-8 bg-slate-900 border border-slate-800 rounded-2xl p-5">
+            <h2 className="text-sm font-bold text-white mb-4">
+              Published Coursework & Homework ({campusAssignments.length})
+            </h2>
+            <div className="space-y-3">
+              {campusAssignments.length === 0 ? (
+                <p className="text-xs text-slate-400">No assignments published yet for this campus.</p>
+              ) : (
+                campusAssignments.map((a) => (
                   <div
                     key={a.id}
-                    className="p-4 rounded-xl bg-slate-950/60 border border-slate-800 flex items-center justify-between gap-4"
+                    className="p-4 rounded-xl bg-slate-950/60 border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                   >
                     <div>
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-2 flex-wrap">
                         <span className="font-bold text-sm text-white">{a.title}</span>
                         <span className="text-[10px] px-2 py-0.5 rounded bg-indigo-500/10 text-indigo-400 font-mono">
                           {a.maxMarks} Marks
                         </span>
                       </div>
-                      <div className="text-xs text-slate-400 mt-1 flex items-center gap-2">
+                      <div className="text-xs text-slate-400 mt-1 flex flex-wrap items-center gap-2">
                         <span>{a.subject}</span>
                         <span>•</span>
                         <span className="text-slate-300 font-medium">{a.targetClassOrCourse}</span>
@@ -541,24 +790,18 @@ export function FacultyPortalView() {
                         <span>Due: {a.dueDate}</span>
                       </div>
                     </div>
-
-                    <div className="text-right">
-                      <div className="text-xs font-bold text-emerald-400">
-                        {a.totalSubmissions} Submitted
-                      </div>
-                      <button className="mt-1 text-xs text-indigo-400 hover:text-indigo-300 underline font-medium">
-                        Evaluate Submissions
-                      </button>
+                    <div className="text-xs font-bold text-emerald-400 shrink-0">
+                      {a.totalSubmissions} Submitted
                     </div>
                   </div>
-                ))}
-              </div>
+                ))
+              )}
             </div>
           </div>
         </div>
       )}
 
-      {/* SUBTAB: Gradebook (Class-Wise Subject Marks Upload) */}
+      {/* SUBTAB 4: Exams & Marksheet Upload */}
       {activeSubTab === "GRADEBOOK" && (() => {
         const activeClassObj =
           campusClasses.find((c) => c.name === selectedClass) || campusClasses[0];
@@ -568,8 +811,22 @@ export function FacultyPortalView() {
         );
         const targetStudents = classStudents.length > 0 ? classStudents : campusStudents;
 
+        const maxInternal = activeExamObj?.maxInternal ?? 30;
+        const maxTheory = activeExamObj?.maxTheory ?? 70;
+        const maxTotal = maxInternal + maxTheory;
+
+        const myExamAssignments = examSubjectAssignments.filter(
+          (item) =>
+            item.institutionId === currentInstitution.id &&
+            item.examTerm === activeExamTerm &&
+            item.facultyId === activeFaculty?.id
+        );
+
         const subjectOptions = Array.from(
           new Set([
+            ...myExamAssignments
+              .filter((a) => a.className === effectiveClassName)
+              .map((a) => a.subject),
             ...(activeFaculty?.assignedSubjects || []),
             ...(activeClassObj?.subjects || []),
           ])
@@ -579,35 +836,92 @@ export function FacultyPortalView() {
           : subjectOptions[0] || selectedSubject;
 
         const getStudentDraft = (student: (typeof campusStudents)[number]) => {
-          const draftKey = `${effectiveClassName}::${effectiveSubject}::${student.id}`;
+          const draftKey = `${activeExamTerm}::${effectiveClassName}::${effectiveSubject}::${student.id}`;
           if (marksDrafts[draftKey]) return marksDrafts[draftKey];
           const existing = student.academicScores.find(
             (sc) => sc.subject.toLowerCase() === effectiveSubject.toLowerCase()
           );
           return existing
-            ? { internal: existing.internal, exam: existing.exam }
-            : { internal: 22, exam: 64 };
+            ? {
+                internal: Math.min(maxInternal, existing.internal),
+                exam: Math.min(maxTheory, existing.exam),
+              }
+            : { internal: Math.round(maxInternal * 0.75), exam: Math.round(maxTheory * 0.8) };
         };
 
         const computeGradeLabel = (total: number) => {
-          if (total >= 90) return "A+";
-          if (total >= 80) return "A";
-          if (total >= 70) return "B+";
-          if (total >= 60) return "B";
-          if (total >= 50) return "C";
+          const pct = maxTotal > 0 ? (total / maxTotal) * 100 : 0;
+          if (pct >= 90) return "A+";
+          if (pct >= 80) return "A";
+          if (pct >= 70) return "B+";
+          if (pct >= 60) return "B";
+          if (pct >= 50) return "C";
           return "D";
+        };
+
+        const handleCsvMarksheetUpload = async (
+          event: React.ChangeEvent<HTMLInputElement>
+        ) => {
+          const file = event.target.files?.[0];
+          if (!file) return;
+          try {
+            const text = await file.text();
+            const lines = text
+              .split(/\r?\n/)
+              .map((line) => line.trim())
+              .filter(Boolean);
+            let updatedCount = 0;
+            const nextUpdates: Record<string, { internal: number; exam: number }> = {};
+
+            for (const line of lines) {
+              const parts = line.split(",").map((p) => p.trim());
+              if (parts.length < 3) continue;
+              const [idOrRoll, rawInt, rawExam] = parts;
+              const intVal = Number(rawInt);
+              const examVal = Number(rawExam);
+              if (Number.isNaN(intVal) || Number.isNaN(examVal)) continue;
+
+              const matchedStudent = targetStudents.find(
+                (st) =>
+                  st.id.toLowerCase() === idOrRoll.toLowerCase() ||
+                  st.rollNo.toLowerCase() === idOrRoll.toLowerCase()
+              );
+              if (!matchedStudent) continue;
+
+              const draftKey = `${activeExamTerm}::${effectiveClassName}::${effectiveSubject}::${matchedStudent.id}`;
+              nextUpdates[draftKey] = {
+                internal: Math.max(0, Math.min(maxInternal, intVal)),
+                exam: Math.max(0, Math.min(maxTheory, examVal)),
+              };
+              updatedCount += 1;
+            }
+
+            if (updatedCount > 0) {
+              setMarksDrafts((prev) => ({ ...prev, ...nextUpdates }));
+              setMarksSuccessBanner(
+                `Loaded ${updatedCount} score(s) from "${file.name}" for ${effectiveSubject} (${activeExamTerm}). Click Submit Marksheet to save.`
+              );
+            } else {
+              setMarksSuccessBanner(
+                `No matching students found in "${file.name}". Expected CSV columns: StudentID or RollNo, Internal, Theory.`
+              );
+            }
+          } finally {
+            event.target.value = "";
+          }
         };
 
         const classSubmissions = subjectMarksSubmissions.filter(
           (sub) =>
             sub.institutionId === currentInstitution.id &&
             sub.className === effectiveClassName &&
-            sub.examTerm === examTerm
+            sub.examTerm === activeExamTerm
         );
         const currentDeclaration = classResultDeclarations.find(
           (decl) =>
             decl.institutionId === currentInstitution.id &&
-            decl.className === effectiveClassName
+            decl.className === effectiveClassName &&
+            decl.examTerm === activeExamTerm
         );
         const curriculumSubjects = activeClassObj?.subjects || subjectOptions;
         const submittedSubjectSet = new Set(
@@ -622,8 +936,8 @@ export function FacultyPortalView() {
             const draft = getStudentDraft(st);
             return {
               studentId: st.id,
-              internal: Math.max(0, Math.min(30, Number(draft.internal))),
-              exam: Math.max(0, Math.min(70, Number(draft.exam))),
+              internal: Math.max(0, Math.min(maxInternal, Number(draft.internal))),
+              exam: Math.max(0, Math.min(maxTheory, Number(draft.exam))),
             };
           });
 
@@ -632,36 +946,107 @@ export function FacultyPortalView() {
             subject: effectiveSubject,
             facultyId: activeFaculty.id,
             facultyName: activeFaculty.name,
-            examTerm,
+            examTerm: activeExamTerm,
             entries,
           });
 
           setMarksSuccessBanner(
-            `Submitted ${effectiveSubject} marks for ${effectiveClassName} (${entries.length} students). Recorded under ${activeFaculty.name} (${activeFaculty.id}).`
+            `Submitted ${effectiveSubject} marksheet for ${effectiveClassName} (${entries.length} students) under ${activeExamTerm}.`
           );
         };
 
         return (
           <div className="space-y-6">
-            <form
-              onSubmit={handleBatchMarksSubmit}
-              className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-5"
-            >
-              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-slate-800 pb-4">
+            {/* Step 1: Select Exam */}
+            <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-3">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div>
-                  <h2 className="text-base font-bold text-white">
-                    Class-Wise Subject Marks Upload
+                  <h2 className="text-sm font-bold text-white">
+                    Step 1 — Select Exam ({campusExams.length})
                   </h2>
-                  <p className="text-xs text-slate-400 mt-0.5">
-                    Select your assigned class and subject, enter marks for each student, and submit to the Examination Cell for result declaration.
+                  <p className="text-xs text-slate-400">
+                    Choose an exam created by the Exam Controller to enter or upload your subject marksheet.
                   </p>
                 </div>
-                <button
-                  type="submit"
-                  className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold flex items-center gap-1.5 self-start lg:self-auto shadow-lg shadow-indigo-600/30 transition"
-                >
-                  <FileCheck2 className="w-4 h-4" /> Submit {effectiveSubject} Marks for Class
-                </button>
+                {activeExamObj && (
+                  <span className="text-xs font-semibold text-indigo-300 bg-indigo-500/10 border border-indigo-500/20 px-3 py-1 rounded-xl self-start sm:self-auto">
+                    {activeExamObj.name}
+                  </span>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                {campusExams.map((exam) => {
+                  const isSelected = exam.name === activeExamTerm;
+                  return (
+                    <button
+                      key={exam.id}
+                      type="button"
+                      onClick={() => setExamTerm(exam.name)}
+                      className={`p-3.5 rounded-xl border text-left transition space-y-1 ${
+                        isSelected
+                          ? "bg-indigo-600/15 border-indigo-500 shadow"
+                          : "bg-slate-950/60 border-slate-800 hover:border-slate-700"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-bold text-xs text-white">{exam.name}</span>
+                        <span
+                          className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${
+                            exam.status === "DECLARED"
+                              ? "bg-emerald-500/15 text-emerald-400"
+                              : exam.status === "MARKS_OPEN"
+                              ? "bg-indigo-500/15 text-indigo-300"
+                              : "bg-slate-800 text-slate-400"
+                          }`}
+                        >
+                          {exam.status === "MARKS_OPEN" ? "Marks Open" : exam.status}
+                        </span>
+                      </div>
+                      <div className="text-[11px] text-slate-400">
+                        {exam.startDate} → {exam.endDate} • Max {exam.maxInternal}+{exam.maxTheory}
+                      </div>
+                      <div className="text-[10px] text-indigo-400 font-semibold">
+                        Result Date: {exam.targetDeclarationDate}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Step 2 & 3: Class, Subject & Marksheet Upload */}
+            <form
+              onSubmit={handleBatchMarksSubmit}
+              className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4"
+            >
+              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-slate-800 pb-4">
+                <div>
+                  <h2 className="text-sm font-bold text-white">
+                    Step 2 — Upload Student Marksheet ({activeExamTerm})
+                  </h2>
+                  <p className="text-xs text-slate-400 mt-0.5">
+                    Enter scores in the table or import a CSV file (StudentID or RollNo, Internal, Theory) for {effectiveSubject}.
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2 self-start lg:self-auto">
+                  <label className="cursor-pointer px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-semibold flex items-center gap-1.5 transition">
+                    <UploadCloud className="w-4 h-4 text-indigo-400" />
+                    Import CSV
+                    <input
+                      type="file"
+                      accept=".csv,text/csv"
+                      onChange={handleCsvMarksheetUpload}
+                      className="sr-only"
+                    />
+                  </label>
+                  <button
+                    type="submit"
+                    className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold flex items-center gap-1.5 shadow transition"
+                  >
+                    <FileCheck2 className="w-4 h-4" /> Submit {effectiveSubject} Marksheet
+                  </button>
+                </div>
               </div>
 
               {marksSuccessBanner && (
@@ -680,11 +1065,47 @@ export function FacultyPortalView() {
                 </div>
               )}
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+              {myExamAssignments.length > 0 && (
+                <div className="p-3 rounded-xl bg-slate-950/60 border border-slate-800 space-y-2">
+                  <div className="text-[11px] font-semibold text-indigo-400">
+                    Your Assigned Classes & Subjects ({activeExamTerm}) — click to load:
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {myExamAssignments.map((assign) => {
+                      const alreadySubmitted = subjectMarksSubmissions.some(
+                        (s) =>
+                          s.institutionId === currentInstitution.id &&
+                          s.examTerm === assign.examTerm &&
+                          s.className === assign.className &&
+                          s.subject.toLowerCase() === assign.subject.toLowerCase()
+                      );
+                      return (
+                        <button
+                          key={assign.id}
+                          type="button"
+                          onClick={() => {
+                            setSelectedClass(assign.className);
+                            setSelectedSubject(assign.subject);
+                          }}
+                          className={`px-2.5 py-1.5 rounded-lg border text-[11px] font-semibold transition ${
+                            effectiveClassName === assign.className &&
+                            effectiveSubject === assign.subject
+                              ? "bg-indigo-600 border-indigo-500 text-white"
+                              : "bg-slate-900 border-slate-800 text-slate-300 hover:border-indigo-500/40"
+                          }`}
+                        >
+                          {assign.className} • {assign.subject}{" "}
+                          {alreadySubmitted ? "✓ Submitted" : "• Pending"}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                 <div>
-                  <label className="text-slate-400 block mb-1 font-medium">
-                    Select Class / Batch *
-                  </label>
+                  <label className="text-slate-400 block mb-1 font-medium">Class / Batch</label>
                   <select
                     value={effectiveClassName}
                     onChange={(e) => setSelectedClass(e.target.value)}
@@ -699,9 +1120,7 @@ export function FacultyPortalView() {
                 </div>
 
                 <div>
-                  <label className="text-slate-400 block mb-1 font-medium">
-                    Select Your Subject *
-                  </label>
+                  <label className="text-slate-400 block mb-1 font-medium">Subject</label>
                   <select
                     value={effectiveSubject}
                     onChange={(e) => setSelectedSubject(e.target.value)}
@@ -714,27 +1133,7 @@ export function FacultyPortalView() {
                     ))}
                   </select>
                 </div>
-
-                <div>
-                  <label className="text-slate-400 block mb-1 font-medium">
-                    Examination Term
-                  </label>
-                  <select
-                    value={examTerm}
-                    onChange={(e) => setExamTerm(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-white"
-                  >
-                    <option value="Term 1 / Mid-Term 2026">Term 1 / Mid-Term 2026</option>
-                    <option value="Final Term 2026">Final Term 2026</option>
-                  </select>
-                </div>
               </div>
-
-              {classStudents.length === 0 && (
-                <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-xs text-amber-300">
-                  No students are specifically assigned to {effectiveClassName} in demo seed data yet; showing campus learners so you can test class marks submission.
-                </div>
-              )}
 
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
@@ -742,16 +1141,16 @@ export function FacultyPortalView() {
                     <tr>
                       <th className="p-3">Student & ID</th>
                       <th className="p-3">Roll No</th>
-                      <th className="p-3">Internal (Max 30)</th>
-                      <th className="p-3">Exam / Theory (Max 70)</th>
-                      <th className="p-3">Total (100)</th>
+                      <th className="p-3">Internal (Max {maxInternal})</th>
+                      <th className="p-3">Exam / Theory (Max {maxTheory})</th>
+                      <th className="p-3">Total ({maxTotal})</th>
                       <th className="p-3">Grade</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-800/60">
                     {targetStudents.map((st) => {
                       const draft = getStudentDraft(st);
-                      const draftKey = `${effectiveClassName}::${effectiveSubject}::${st.id}`;
+                      const draftKey = `${activeExamTerm}::${effectiveClassName}::${effectiveSubject}::${st.id}`;
                       const total = Number(draft.internal) + Number(draft.exam);
                       const grade = computeGradeLabel(total);
                       return (
@@ -765,7 +1164,7 @@ export function FacultyPortalView() {
                             <input
                               type="number"
                               min={0}
-                              max={30}
+                              max={maxInternal}
                               value={draft.internal}
                               onChange={(e) =>
                                 setMarksDrafts((prev) => ({
@@ -780,7 +1179,7 @@ export function FacultyPortalView() {
                             <input
                               type="number"
                               min={0}
-                              max={70}
+                              max={maxTheory}
                               value={draft.exam}
                               onChange={(e) =>
                                 setMarksDrafts((prev) => ({
@@ -791,7 +1190,9 @@ export function FacultyPortalView() {
                               className="w-20 px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-white font-mono"
                             />
                           </td>
-                          <td className="p-3 font-mono font-bold text-indigo-300">{total} / 100</td>
+                          <td className="p-3 font-mono font-bold text-indigo-300">
+                            {total} / {maxTotal}
+                          </td>
                           <td className="p-3">
                             <span className="px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 font-bold">
                               {grade}
@@ -805,35 +1206,33 @@ export function FacultyPortalView() {
               </div>
             </form>
 
-            {/* Subject Teacher Submission Progress & Result Declaration Date */}
-            <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
+            {/* Step 3: Class Submission & Declaration Summary */}
+            <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-3">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div>
                   <h3 className="text-sm font-bold text-white">
-                    {effectiveClassName} — Subject Submission Status & Result Declaration
+                    {effectiveClassName} — Subject Submission Status ({activeExamTerm})
                   </h3>
                   <p className="text-xs text-slate-400 mt-0.5">
-                    Once all subject teachers submit their marks, the School/College Admin declares the final result.
+                    Exam Controller declares the result once all subject teachers submit marks.
                   </p>
                 </div>
                 {currentDeclaration && (
                   <div
-                    className={`px-3 py-1.5 rounded-xl text-xs font-semibold border ${
+                    className={`px-3 py-1 rounded-xl text-xs font-semibold border ${
                       currentDeclaration.status === "DECLARED"
                         ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/30"
-                        : currentDeclaration.status === "READY_TO_DECLARE"
-                        ? "bg-indigo-500/10 text-indigo-300 border-indigo-500/30"
-                        : "bg-amber-500/10 text-amber-300 border-amber-500/30"
+                        : "bg-indigo-500/10 text-indigo-300 border-indigo-500/30"
                     }`}
                   >
                     {currentDeclaration.status === "DECLARED"
                       ? `Declared on ${currentDeclaration.declarationDate}`
-                      : `Declaration Date: ${currentDeclaration.declarationDate}`}
+                      : `Target Date: ${currentDeclaration.declarationDate}`}
                   </div>
                 )}
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
                 {curriculumSubjects.map((sub) => {
                   const subRecord = classSubmissions.find(
                     (s) => s.subject.toLowerCase() === sub.toLowerCase()
@@ -842,20 +1241,23 @@ export function FacultyPortalView() {
                   return (
                     <div
                       key={sub}
-                      className="p-3 rounded-xl bg-slate-950/60 border border-slate-800 text-xs space-y-1"
+                      className="p-3 rounded-xl bg-slate-950/60 border border-slate-800 text-xs flex items-center justify-between gap-2"
                     >
-                      <div className="font-bold text-white">{sub}</div>
-                      {isSubmitted && subRecord ? (
-                        <>
-                          <div className="text-emerald-400 font-semibold">✓ Submitted</div>
-                          <div className="text-[11px] text-slate-400">
-                            By {subRecord.facultyName}
-                          </div>
-                          <div className="text-[10px] text-slate-500">{subRecord.submittedAt}</div>
-                        </>
-                      ) : (
-                        <div className="text-amber-400 font-medium">⏳ Pending Subject Teacher</div>
-                      )}
+                      <div className="min-w-0">
+                        <div className="font-bold text-white truncate">{sub}</div>
+                        <div className="text-[10px] text-slate-400 truncate">
+                          {isSubmitted && subRecord ? `By ${subRecord.facultyName}` : "Pending upload"}
+                        </div>
+                      </div>
+                      <span
+                        className={`text-[10px] px-2 py-0.5 rounded font-bold shrink-0 ${
+                          isSubmitted
+                            ? "bg-emerald-500/15 text-emerald-400"
+                            : "bg-amber-500/15 text-amber-400"
+                        }`}
+                      >
+                        {isSubmitted ? "Submitted" : "Pending"}
+                      </span>
                     </div>
                   );
                 })}
@@ -864,6 +1266,9 @@ export function FacultyPortalView() {
           </div>
         );
       })()}
+
+      {/* SUBTAB 5: Notices & Messages */}
+      {activeSubTab === "NOTICES" && <NoticeBroadcastPanel defaultAudience="CLASS" />}
     </div>
   );
 }

@@ -235,10 +235,13 @@ export interface TransportRoute {
 
 export interface HostelBlock {
   id: string; // CAM-HST-000001
+  institutionId?: string;
   blockName: string;
   type: 'Boys' | 'Girls';
   wardenName: string;
   wardenContact: string;
+  totalFloors?: number;
+  roomsPerFloor?: number;
   totalRooms: number;
   occupiedRooms: number;
   totalBeds: number;
@@ -246,11 +249,29 @@ export interface HostelBlock {
   monthlyFee: number;
 }
 
+export interface HostelAllocation {
+  id: string; // CAM-RM-000001
+  institutionId: string;
+  studentId: string;
+  blockId: string;
+  floor: string;
+  roomNumber: string;
+  bedCode: string;
+  roomType: 'Single AC' | 'Twin Non-AC' | 'Twin AC' | 'Triple Dorm';
+  messPlan: 'Veg + Standard Mess' | 'Special Diet + Mess' | 'Room Only (No Mess)';
+  monthlyFee: number;
+  checkInDate: string;
+  emergencyContact: string;
+  status: 'ACTIVE' | 'VACATED';
+  remarks?: string;
+}
+
 export interface LibraryBook {
   id: string; // CAM-LIB-000001
   title: string;
   author: string;
   isbn: string;
+  barcode?: string; // Shared barcode across all physical copies of the same book
   category: string;
   totalCopies: number;
   availableCopies: number;
@@ -340,4 +361,45 @@ export interface ClassResultDeclaration {
   declaredBy?: string;
   declaredAt?: string;
   announcementNote?: string;
+}
+
+export interface CampusNotice {
+  id: string;
+  institutionId: string;
+  title: string;
+  message: string;
+  category: 'CIRCULAR' | 'MESSAGE' | 'EXAM_NOTICE' | 'URGENT';
+  audience: 'ALL' | 'STUDENTS' | 'PARENTS' | 'FACULTY' | 'CLASS';
+  targetClassOrCourse?: string;
+  sentBy: string;
+  sentByRole: string;
+  createdAt: string;
+  publishToWebsite: boolean;
+}
+
+export interface ExamCycle {
+  id: string;
+  institutionId: string;
+  name: string;
+  maxInternal: number;
+  maxTheory: number;
+  startDate: string;
+  endDate: string;
+  targetDeclarationDate: string;
+  status: 'SCHEDULED' | 'MARKS_OPEN' | 'DECLARED';
+  controllerName: string;
+}
+
+export interface ExamSubjectAssignment {
+  id: string;
+  institutionId: string;
+  examId: string;
+  examTerm: string;
+  className: string;
+  subject: string;
+  facultyId: string;
+  facultyName: string;
+  examDate: string;
+  examTime: string;
+  room: string;
 }

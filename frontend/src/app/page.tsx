@@ -15,6 +15,7 @@ import { FacultyPortalView } from "@/components/faculty-portal-view";
 import { StudentPortalView } from "@/components/student-portal-view";
 import { ParentPortalView } from "@/components/parent-portal-view";
 import { LibrarianWorkstationView } from "@/components/librarian-workstation-view";
+import { HostelWardenView } from "@/components/hostel-warden-view";
 import { InstitutionRegistrationModal } from "@/components/institution-registration-modal";
 import { CentralLoginModal } from "@/components/central-login-modal";
 import { PlatformAdminDashboardView } from "@/components/platform-admin-dashboard-view";
@@ -33,6 +34,8 @@ import {
   Users,
   Sun,
   Moon,
+  Home as HomeIcon,
+  Bus,
 } from "lucide-react";
 
 function MainPlatformApp() {
@@ -67,11 +70,11 @@ function MainPlatformApp() {
     PUBLIC: ["PLATFORM", "WEBSITE"],
     STUDENT: ["DASHBOARD", "PASSPORT", "FEES", "ADVANCED", "WEBSITE"],
     PARENT: ["DASHBOARD", "PASSPORT", "FEES", "WEBSITE"],
-    FACULTY: ["DASHBOARD", "ACADEMICS", "ADVANCED", "WEBSITE"],
+    FACULTY: ["DASHBOARD", "ADVANCED", "WEBSITE"],
     LIBRARIAN: ["DASHBOARD"],
     ACCOUNTANT: ["FEES"],
-    TRANSPORT_MANAGER: ["DASHBOARD", "OPERATIONS", "WEBSITE"],
-    HOSTEL_WARDEN: ["DASHBOARD", "OPERATIONS", "WEBSITE"],
+    TRANSPORT_MANAGER: ["DASHBOARD"],
+    HOSTEL_WARDEN: ["DASHBOARD"],
     INSTITUTION_ADMIN: ["PLATFORM", "DASHBOARD", "ACADEMICS", "PASSPORT", "FEES", "OPERATIONS", "ADVANCED", "SETTINGS", "WEBSITE"],
     SUPER_ADMIN: ["PLATFORM_ADMIN", "PLATFORM", "DASHBOARD"],
   };
@@ -296,16 +299,6 @@ function MainPlatformApp() {
                   <LayoutDashboard className="w-3.5 h-3.5" /> Faculty Workspace
                 </button>
                 <button
-                  onClick={() => setActiveTab("ACADEMICS")}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition shrink-0 ${
-                    activeTab === "ACADEMICS"
-                      ? "bg-indigo-600 text-white shadow"
-                      : "text-slate-400 hover:text-white"
-                  }`}
-                >
-                  <GraduationCap className="w-3.5 h-3.5" /> Class Gradebooks
-                </button>
-                <button
                   onClick={() => setActiveTab("ADVANCED")}
                   className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition shrink-0 ${
                     activeTab === "ADVANCED"
@@ -337,6 +330,32 @@ function MainPlatformApp() {
                   }`}
                 >
                   <BookOpen className="w-3.5 h-3.5 text-emerald-300" /> Library Console
+                </button>
+              </>
+            ) : effectiveRole === "HOSTEL_WARDEN" ? (
+              <>
+                <button
+                  onClick={() => setActiveTab("DASHBOARD")}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition shrink-0 ${
+                    activeTab === "DASHBOARD"
+                      ? "bg-indigo-600 text-white shadow"
+                      : "text-slate-400 hover:text-white"
+                  }`}
+                >
+                  <HomeIcon className="w-3.5 h-3.5" /> Hostel Console
+                </button>
+              </>
+            ) : effectiveRole === "TRANSPORT_MANAGER" ? (
+              <>
+                <button
+                  onClick={() => setActiveTab("DASHBOARD")}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition shrink-0 ${
+                    activeTab === "DASHBOARD"
+                      ? "bg-indigo-600 text-white shadow"
+                      : "text-slate-400 hover:text-white"
+                  }`}
+                >
+                  <Bus className="w-3.5 h-3.5" /> Transport Console
                 </button>
               </>
             ) : effectiveRole === "ACCOUNTANT" ? (
@@ -600,6 +619,28 @@ function MainPlatformApp() {
               Library Console
             </button>
           </>
+        ) : effectiveRole === "HOSTEL_WARDEN" ? (
+          <>
+            <button
+              onClick={() => setActiveTab("DASHBOARD")}
+              className={`px-3 py-1.5 rounded-lg font-medium shrink-0 ${
+                activeTab === "DASHBOARD" ? "bg-indigo-600 text-white" : "text-slate-400"
+              }`}
+            >
+              Hostel Console
+            </button>
+          </>
+        ) : effectiveRole === "TRANSPORT_MANAGER" ? (
+          <>
+            <button
+              onClick={() => setActiveTab("DASHBOARD")}
+              className={`px-3 py-1.5 rounded-lg font-medium shrink-0 ${
+                activeTab === "DASHBOARD" ? "bg-indigo-600 text-white" : "text-slate-400"
+              }`}
+            >
+              Transport Console
+            </button>
+          </>
         ) : effectiveRole === "ACCOUNTANT" ? (
           <>
             <button
@@ -728,7 +769,9 @@ function MainPlatformApp() {
               <ParentPortalView onNavigateTab={setActiveTab as any} />
             ) : effectiveRole === "LIBRARIAN" ? (
               <LibrarianWorkstationView />
-            ) : effectiveRole === "TRANSPORT_MANAGER" || effectiveRole === "HOSTEL_WARDEN" ? (
+            ) : effectiveRole === "HOSTEL_WARDEN" ? (
+              <HostelWardenView />
+            ) : effectiveRole === "TRANSPORT_MANAGER" ? (
               <CampusOperationsHubView />
             ) : (
               <CampusDashboardOverview

@@ -497,9 +497,9 @@ export function AcademicManagementView({
         <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-6">
           <div className="flex items-center justify-between border-b border-slate-800 pb-4">
             <div>
-              <h3 className="font-bold text-white text-base">Examination & Evaluation Marks Matrix</h3>
+              <h3 className="font-bold text-white text-base">Examination Controller & Marks Matrix</h3>
               <p className="text-xs text-slate-400 mt-0.5">
-                Mid-term and internal assessment gradebook. Syncs directly to Academic Passport.
+                Configure conducted exams, assign subject teachers class-wise, verify marks submissions, and declare official results.
               </p>
             </div>
             <div className="flex items-center gap-2">
