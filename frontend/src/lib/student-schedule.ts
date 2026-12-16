@@ -1,3 +1,5 @@
+import type { TimetableSlot } from "@/types/campus";
+
 export type WeekdayKey = "MON" | "TUE" | "WED" | "THU" | "FRI" | "SAT";
 
 export interface StudentWeekDay {
@@ -207,6 +209,41 @@ export function getStudentScheduleForDay(
     periodNo: index + 1,
     status: resolveSlotStatus(slot, dayRelation, currentMinutes),
   }));
+}
+
+export function getStudentScheduleWithAssignments(
+  dayKey: WeekdayKey,
+  isCollege: boolean,
+  dayRelation: "past" | "today" | "future",
+  referenceDate: Date,
+  assignedSlots: TimetableSlot[]
+): StudentScheduleSlot[] {
+  const base = getStudentScheduleForDay(dayKey, isCollege, dayRelation, referenceDate);
+  const matchingCustom = assignedSlots
+    .filter((slot) => slot.dayOfWeek === dayKey)
+    .sort((a, b) => a.periodNumber - b.periodNumber);
+
+  if (matchingCustom.length === 0) return base;
+
+  const byPeriod = new Map<number, StudentScheduleSlot>();
+  for (const slot of base) {
+    byPeriod.set(slot.periodNo, slot);
+  }
+  for (const custom of matchingCustom) {
+    byPeriod.set(custom.periodNumber, {
+      periodNo: custom.periodNumber,
+      time: custom.timeSlot,
+      startMinutes: 510 + (custom.periodNumber - 1) * 55,
+      endMinutes: 555 + (custom.periodNumber - 1) * 55,
+      subject: custom.subject,
+      faculty: custom.facultyName,
+      room: custom.room,
+      type: custom.type,
+      status: dayRelation === "past" ? "Completed" : dayRelation === "today" ? "Upcoming" : "Scheduled",
+    });
+  }
+
+  return Array.from(byPeriod.values()).sort((a, b) => a.periodNo - b.periodNo);
 }
 
 export function getStudentUpcomingExams(isCollege: boolean): StudentExamItem[] {

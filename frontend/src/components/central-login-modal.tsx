@@ -14,6 +14,9 @@ import {
   Layers,
   ChevronRight,
   ArrowLeft,
+  Eye,
+  EyeOff,
+  AlertCircle,
 } from "lucide-react";
 import confetti from "canvas-confetti";
 import type { AuthenticatedUser } from "@/types/campus";
@@ -88,7 +91,6 @@ export function CentralLoginModal({
 }) {
   const { loginUser } = usePlatform();
   const [identifier, setIdentifier] = useState(initialIdentifier || "CAM-STU-00045821");
-  const [password, setPassword] = useState("••••••••••••");
   const [role, setRole] = useState<
     | "INSTITUTION_ADMIN"
     | "SUPER_ADMIN"
@@ -100,6 +102,15 @@ export function CentralLoginModal({
     | "TRANSPORT_MANAGER"
     | "HOSTEL_WARDEN"
   >(initialRole || "STUDENT");
+  const [password, setPassword] = useState(
+    (initialRole || "STUDENT") === "STUDENT"
+      ? "CamStu@2026"
+      : initialRole === "FACULTY"
+      ? "CamFac@2026"
+      : "Demo@2026"
+  );
+  const [showPassword, setShowPassword] = useState(false);
+  const [loginError, setLoginError] = useState<string | null>(null);
 
   // Step 1: Main student & parent portal view
   // Step 2: "Campus Facilities & Staff Cluster" view
@@ -110,10 +121,20 @@ export function CentralLoginModal({
 
   if (!isOpen) return null;
 
+  const getDemoPasswordForRole = (nextRole: AuthenticatedUser["role"]) => {
+    if (nextRole === "STUDENT") return "CamStu@2026";
+    if (nextRole === "FACULTY") return "CamFac@2026";
+    return "Demo@2026";
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const authenticated = loginUser(identifier, role);
-    if (!authenticated) return;
+    setLoginError(null);
+    const result = loginUser(identifier, role, password);
+    if (!result.ok) {
+      setLoginError(result.error || "Invalid credentials.");
+      return;
+    }
     onLoginSuccess?.(role);
     setShowSuccessToast(true);
 
@@ -166,6 +187,13 @@ export function CentralLoginModal({
             </div>
           )}
 
+          {loginError && (
+            <div className="p-3 bg-rose-500/10 border border-rose-500/30 rounded-xl text-xs text-rose-300 flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
+              <span>{loginError}</span>
+            </div>
+          )}
+
           {/* VIEW 1: Main (Students & Parents, plus Facility Cluster Access) */}
           {loginView === "MAIN" && (
             <div className="space-y-4">
@@ -180,6 +208,8 @@ export function CentralLoginModal({
                     onClick={() => {
                       setRole("STUDENT");
                       setIdentifier("CAM-STU-00045821");
+                      setPassword(getDemoPasswordForRole("STUDENT"));
+                      setLoginError(null);
                     }}
                     className={`p-3.5 rounded-xl font-medium border text-left transition flex items-start gap-3 ${
                       role === "STUDENT"
@@ -204,6 +234,8 @@ export function CentralLoginModal({
                     onClick={() => {
                       setRole("PARENT");
                       setIdentifier("parent@camconx.me");
+                      setPassword(getDemoPasswordForRole("PARENT"));
+                      setLoginError(null);
                     }}
                     className={`p-3.5 rounded-xl font-medium border text-left transition flex items-start gap-3 ${
                       role === "PARENT"
@@ -231,7 +263,9 @@ export function CentralLoginModal({
                   if (role === "STUDENT" || role === "PARENT") {
                     setRole("LIBRARIAN");
                     setIdentifier("CAM-LIB-00000001");
+                    setPassword(getDemoPasswordForRole("LIBRARIAN"));
                   }
+                  setLoginError(null);
                 }}
                 className={`cursor-pointer p-3.5 rounded-xl bg-gradient-to-r transition group flex items-center justify-between ${
                   theme === "light"
@@ -303,6 +337,8 @@ export function CentralLoginModal({
                         onClick={() => {
                           setRole(option.role);
                           setIdentifier(option.identifier);
+                          setPassword(getDemoPasswordForRole(option.role));
+                          setLoginError(null);
                         }}
                         className={`w-32 shrink-0 rounded-xl border p-3 text-center transition ${
                           role === option.role
@@ -348,26 +384,45 @@ export function CentralLoginModal({
                 type="text"
                 required
                 value={identifier}
-                onChange={(e) => setIdentifier(e.target.value)}
-                placeholder="e.g. CAM-STU-00045821 or user@camconx.me"
+                onChange={(e) => {
+                  setIdentifier(e.target.value);
+                  setLoginError(null);
+                }}
+                placeholder="e.g. CAM-STU-00045821, CAM-FAC-00001001, or email"
                 className="w-full pl-9 pr-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-white text-xs placeholder-slate-500 focus:outline-none focus:border-indigo-500 font-mono"
               />
             </div>
           </div>
 
           <div>
-            <label className="text-xs font-semibold text-slate-300 block mb-1">
-              Password *
-            </label>
+            <div className="flex items-center justify-between mb-1">
+              <label className="text-xs font-semibold text-slate-300">
+                Password *
+              </label>
+              <span className="text-[10px] text-slate-400">
+                Issued by your School / College Admin
+              </span>
+            </div>
             <div className="relative">
               <KeyRound className="w-4 h-4 absolute left-3 top-3 text-slate-500" />
               <input
-                type="password"
+                type={showPassword ? "text" : "password"}
                 required
                 value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="w-full pl-9 pr-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-white text-xs placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+                onChange={(e) => {
+                  setPassword(e.target.value);
+                  setLoginError(null);
+                }}
+                className="w-full pl-9 pr-10 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-white text-xs placeholder-slate-500 focus:outline-none focus:border-indigo-500 font-mono"
               />
+              <button
+                type="button"
+                onClick={() => setShowPassword((prev) => !prev)}
+                aria-label={showPassword ? "Hide password" : "Show password"}
+                className="absolute right-3 top-2.5 text-slate-400 hover:text-white"
+              >
+                {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </button>
             </div>
           </div>
 

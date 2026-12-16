@@ -1,7 +1,13 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { usePlatform } from "@/context/platform-context";
+import {
+  buildStudentWeekDays,
+  formatTodayBanner,
+  getDefaultWeekdayKey,
+  WeekdayKey,
+} from "@/lib/student-schedule";
 import {
   GraduationCap,
   Calendar,
@@ -22,29 +28,84 @@ import {
 } from "lucide-react";
 
 export function FacultyPortalView() {
-  const { currentInstitution, students, assignments, createAssignment, updateStudentAttendance } =
-    usePlatform();
+  const {
+    currentInstitution,
+    currentUser,
+    faculty,
+    students,
+    assignments,
+    timetableSlots,
+    createAssignment,
+    updateStudentAttendance,
+  } = usePlatform();
   const [activeSubTab, setActiveSubTab] = useState<"TIMETABLE" | "ATTENDANCE" | "ASSIGNMENTS" | "GRADEBOOK">(
     "TIMETABLE"
   );
-  const [selectedSubject, setSelectedSubject] = useState("Mathematics");
-  const [selectedClass, setSelectedClass] = useState("Class 10 - Section A");
+  const activeFaculty =
+    faculty.find((f) => f.id === currentUser?.camId) ||
+    faculty.find((f) => f.institutionId === currentInstitution.id) ||
+    faculty[0];
+  const [now, setNow] = useState<Date>(() => new Date());
+  const [selectedDayKey, setSelectedDayKey] = useState<WeekdayKey>(() => getDefaultWeekdayKey(new Date()));
+  const [selectedSubject, setSelectedSubject] = useState(
+    activeFaculty?.assignedSubjects?.[0] || "Mathematics"
+  );
+  const [selectedClass, setSelectedClass] = useState(
+    activeFaculty?.assignedClassesOrCourses?.[0] || "Class 10 - Section A"
+  );
   const [assignmentTitle, setAssignmentTitle] = useState("");
   const [assignmentDesc, setAssignmentDesc] = useState("");
   const [assignmentPoints, setAssignmentPoints] = useState(100);
   const [assignmentDueDate, setAssignmentDueDate] = useState("2026-10-30");
   const [showCreatedToast, setShowCreatedToast] = useState(false);
 
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(new Date()), 60000);
+    return () => window.clearInterval(timer);
+  }, []);
+
   const isCollege = currentInstitution.type === "COLLEGE";
   const campusStudents = students.filter((s) => s.currentInstitutionId === currentInstitution.id);
   const campusAssignments = assignments;
 
-  const teacherSchedule = [
-    { period: "Period 1 (08:30 - 09:15 AM)", subject: isCollege ? "Distributed Cloud Systems" : "Mathematics", batch: isCollege ? "B.Tech CSE 6th Sem" : "Class 10 - A", room: "Hall B-204", status: "Completed" },
-    { period: "Period 2 (09:20 - 10:05 AM)", subject: isCollege ? "Advanced Algorithms" : "Advanced Algebra", batch: isCollege ? "B.Tech CSE 4th Sem" : "Class 10 - B", room: "Room 102", status: "Ongoing" },
-    { period: "Period 3 (10:20 - 11:05 AM)", subject: isCollege ? "System Lab & Docker" : "Mathematics Tutorial", batch: isCollege ? "M.Tech AI 2nd Sem" : "Class 12 - A", room: "Lab 4", status: "Upcoming" },
-    { period: "Period 4 (11:15 - 12:00 PM)", subject: isCollege ? "Department Faculty Council" : "Staff Academic Planning", batch: "Faculty Lounge", room: "Boardroom", status: "Upcoming" },
-  ];
+  const todayBanner = formatTodayBanner(now);
+  const weekDays = buildStudentWeekDays(now);
+  const selectedDay = weekDays.find((d) => d.key === selectedDayKey) || weekDays[0];
+
+  const assignedDaySlots = timetableSlots
+    .filter(
+      (slot) =>
+        slot.institutionId === currentInstitution.id &&
+        slot.facultyId === activeFaculty?.id &&
+        slot.dayOfWeek === selectedDay.key
+    )
+    .sort((a, b) => a.periodNumber - b.periodNumber);
+
+  const teacherSchedule =
+    assignedDaySlots.length > 0
+      ? assignedDaySlots.map((slot) => ({
+          period: `Period ${slot.periodNumber} (${slot.timeSlot})`,
+          subject: slot.subject,
+          batch: slot.targetClassOrCourse,
+          room: slot.room,
+          status: selectedDay.isPast ? "Completed" : selectedDay.isToday ? "Ongoing" : "Scheduled",
+        }))
+      : [
+          {
+            period: "Period 1 (08:30 - 09:15 AM)",
+            subject: activeFaculty?.assignedSubjects?.[0] || (isCollege ? "Distributed Cloud Systems" : "Mathematics"),
+            batch: activeFaculty?.assignedClassesOrCourses?.[0] || (isCollege ? "B.Tech CSE 6th Sem" : "Class 10 - Section A"),
+            room: "Hall B-204",
+            status: selectedDay.isPast ? "Completed" : selectedDay.isToday ? "Completed" : "Scheduled",
+          },
+          {
+            period: "Period 2 (09:20 - 10:05 AM)",
+            subject: activeFaculty?.assignedSubjects?.[1] || (isCollege ? "Advanced Algorithms" : "Advanced Algebra"),
+            batch: activeFaculty?.assignedClassesOrCourses?.[1] || (isCollege ? "B.Tech CSE 4th Sem" : "Class 10 - Section B"),
+            room: "Room 102",
+            status: selectedDay.isPast ? "Completed" : selectedDay.isToday ? "Ongoing" : "Scheduled",
+          },
+        ];
 
   const handlePostAssignment = (e: React.FormEvent) => {
     e.preventDefault();
@@ -55,7 +116,7 @@ export function FacultyPortalView() {
       title: assignmentTitle,
       subject: selectedSubject,
       targetClassOrCourse: isCollege ? "B.Tech CSE - 6th Sem" : "Class 10 - Section A",
-      assignedBy: "Faculty Portal",
+      assignedBy: activeFaculty?.name || "Faculty Portal",
       dueDate: assignmentDueDate,
       maxMarks: assignmentPoints,
       totalSubmissions: 0,
@@ -78,20 +139,37 @@ export function FacultyPortalView() {
               <GraduationCap className="w-8 h-8" />
             </div>
             <div>
-              <div className="flex items-center gap-2 mb-1">
+              <div className="flex items-center gap-2 mb-1 flex-wrap">
                 <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-indigo-500/10 text-indigo-400 border border-indigo-500/20">
                   Faculty Workspace
                 </span>
+                {activeFaculty && (
+                  <span className="font-mono text-xs text-indigo-400 font-bold">
+                    {activeFaculty.id}
+                  </span>
+                )}
                 <span className="text-xs text-slate-400">
                   {currentInstitution.name}
                 </span>
               </div>
               <h1 className="text-2xl font-black text-white tracking-tight">
-                Teacher & Faculty Instruction Hub
+                {activeFaculty?.name || "Teacher & Faculty Instruction Hub"}
               </h1>
               <p className="text-xs text-slate-400 mt-0.5">
-                Manage lesson periods, live roll-call attendance, coursework assignments, and gradebook evaluations.
+                {activeFaculty ? `${activeFaculty.designation} • ${activeFaculty.departmentOrWing}` : "Manage lesson periods, live roll-call attendance, coursework assignments, and gradebook evaluations."}
               </p>
+              {activeFaculty?.assignedSubjects && activeFaculty.assignedSubjects.length > 0 && (
+                <div className="flex flex-wrap gap-1.5 mt-2">
+                  {activeFaculty.assignedSubjects.map((sub, idx) => (
+                    <span
+                      key={idx}
+                      className="text-[10px] px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-medium"
+                    >
+                      {sub}
+                    </span>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
 
@@ -145,13 +223,43 @@ export function FacultyPortalView() {
       {activeSubTab === "TIMETABLE" && (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <div className="lg:col-span-2 space-y-4">
-            <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5">
-              <h2 className="text-sm font-bold text-white mb-4 flex items-center justify-between">
-                <span>Today's Teaching Schedule (Tuesday, Oct 20)</span>
-                <span className="text-xs font-normal text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20">
-                  4 Periods Assigned
+            <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-sm font-bold text-white">
+                    Teaching Schedule ({selectedDay.fullLabel})
+                  </h2>
+                  <p className="text-xs text-slate-400 mt-0.5">
+                    Today: {todayBanner.fullLabel} • Assigned by {currentInstitution.name}
+                  </p>
+                </div>
+                <span className="text-xs font-normal text-emerald-400 bg-emerald-500/10 px-2.5 py-1 rounded border border-emerald-500/20 self-start sm:self-auto">
+                  {teacherSchedule.length} Periods {assignedDaySlots.length > 0 ? "(Admin Assigned)" : ""}
                 </span>
-              </h2>
+              </div>
+
+              <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
+                {weekDays.map((day) => {
+                  const isSelected = day.key === selectedDay.key;
+                  return (
+                    <button
+                      key={day.key}
+                      type="button"
+                      onClick={() => setSelectedDayKey(day.key)}
+                      className={`p-2 rounded-xl border text-left transition ${
+                        isSelected
+                          ? "bg-indigo-600 border-indigo-500 text-white"
+                          : "bg-slate-950/60 border-slate-800 text-slate-300"
+                      }`}
+                    >
+                      <div className="text-[11px] font-bold">{day.shortDay}</div>
+                      <div className={`text-[10px] ${isSelected ? "text-indigo-100" : "text-slate-400"}`}>
+                        {day.shortDate}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
 
               <div className="space-y-3">
                 {teacherSchedule.map((slot, i) => (
@@ -165,7 +273,9 @@ export function FacultyPortalView() {
                       </div>
                       <div>
                         <div className="font-bold text-sm text-white">{slot.subject}</div>
-                        <div className="text-xs text-slate-400 flex items-center gap-2 mt-0.5">
+                        <div className="text-xs text-slate-400 flex flex-wrap items-center gap-2 mt-0.5">
+                          <span className="text-indigo-400 font-medium">{selectedDay.shortDay}, {selectedDay.formattedDate}</span>
+                          <span>•</span>
                           <span>{slot.period}</span>
                           <span>•</span>
                           <span className="text-indigo-400 font-medium">{slot.batch}</span>
@@ -189,7 +299,11 @@ export function FacultyPortalView() {
                       </span>
                       {slot.status !== "Completed" && (
                         <button
-                          onClick={() => setActiveSubTab("ATTENDANCE")}
+                          onClick={() => {
+                            setSelectedSubject(slot.subject);
+                            setSelectedClass(slot.batch);
+                            setActiveSubTab("ATTENDANCE");
+                          }}
                           className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium transition"
                         >
                           Mark Roll
@@ -240,7 +354,7 @@ export function FacultyPortalView() {
             <div>
               <h2 className="text-base font-bold text-white">Daily Subject Roll-Call Register</h2>
               <p className="text-xs text-slate-400">
-                Instantly mark student attendance. Recorded in realtime onto the learner's Permanent Academic Passport.
+                Instantly mark student attendance. Recorded in realtime onto the learner&apos;s Permanent Academic Passport.
               </p>
             </div>
             <div className="flex items-center gap-3">

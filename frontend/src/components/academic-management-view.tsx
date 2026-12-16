@@ -26,20 +26,23 @@ import { formatCurrency } from "@/lib/utils";
 import { StudentAdmissionModal } from "./student-admission-modal";
 import { CreateClassModal } from "./create-class-modal";
 import { UploadMarksModal } from "./upload-marks-modal";
+import { FacultyScheduleManager } from "./faculty-schedule-manager";
 
 export function AcademicManagementView({
   onNavigateToPassport,
 }: {
   onNavigateToPassport?: (studentId: string) => void;
 } = {}) {
-  const { currentInstitution, students, updateStudentAttendance, classes } = usePlatform();
+  const { currentInstitution, students, updateStudentAttendance, classes, resetStudentPassword } = usePlatform();
   const [selectedClassOrDept, setSelectedClassOrDept] = useState("ALL");
-  const [activeTab, setActiveTab] = useState<"DIRECTORY" | "CLASSES_MANAGEMENT" | "ATTENDANCE_RUN" | "EXAM_GRADES">("CLASSES_MANAGEMENT");
+  const [activeTab, setActiveTab] = useState<"DIRECTORY" | "CLASSES_MANAGEMENT" | "FACULTY_SCHEDULE" | "ATTENDANCE_RUN" | "EXAM_GRADES">("CLASSES_MANAGEMENT");
   const [searchQuery, setSearchQuery] = useState("");
   const [attendanceSubject, setAttendanceSubject] = useState("Mathematics");
   const [isAdmissionModalOpen, setIsAdmissionModalOpen] = useState(false);
   const [isCreateClassModalOpen, setIsCreateClassModalOpen] = useState(false);
   const [isUploadMarksModalOpen, setIsUploadMarksModalOpen] = useState(false);
+  const [editingStudentCredId, setEditingStudentCredId] = useState<string | null>(null);
+  const [studentPasswordDraft, setStudentPasswordDraft] = useState("CamStu@2026");
 
   const isCollege = currentInstitution.type === "COLLEGE";
   const campusClasses = classes.filter((c) => c.institutionId === currentInstitution.id);
@@ -96,6 +99,16 @@ export function AcademicManagementView({
             }`}
           >
             Learner Directory
+          </button>
+          <button
+            onClick={() => setActiveTab("FACULTY_SCHEDULE")}
+            className={`px-3 py-1.5 rounded-lg text-xs font-medium transition ${
+              activeTab === "FACULTY_SCHEDULE"
+                ? "bg-indigo-600 text-white shadow"
+                : "text-slate-400 hover:text-white"
+            }`}
+          >
+            Faculty, Subjects & Timetable
           </button>
           <button
             onClick={() => setActiveTab("ATTENDANCE_RUN")}
@@ -348,18 +361,51 @@ export function AcademicManagementView({
                           </span>
                         </td>
                         <td className="py-3.5 px-4 text-right">
-                          <button
-                            onClick={() => {
-                              if (onNavigateToPassport) {
-                                onNavigateToPassport(stu.id);
-                              } else {
-                                alert(`Permanent Academic Passport: ${stu.id}\nStudent: ${stu.fullName}\nStatus: Cryptographically Verified\nGrade: ${stu.overallGradeOrCGPA}\nAttendance: ${stu.attendancePercentage}%`);
-                              }
-                            }}
-                            className="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium transition shadow"
-                          >
-                            View Passport
-                          </button>
+                          <div className="flex items-center justify-end gap-1.5 flex-wrap">
+                            {editingStudentCredId === stu.id ? (
+                              <div className="flex items-center gap-1">
+                                <input
+                                  type="text"
+                                  value={studentPasswordDraft}
+                                  onChange={(e) => setStudentPasswordDraft(e.target.value)}
+                                  className="w-28 px-2 py-1 rounded bg-slate-950 border border-slate-700 text-white font-mono text-[11px]"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    resetStudentPassword(stu.id, studentPasswordDraft);
+                                    setEditingStudentCredId(null);
+                                  }}
+                                  className="px-2 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-semibold"
+                                >
+                                  Save
+                                </button>
+                              </div>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingStudentCredId(stu.id);
+                                  setStudentPasswordDraft(stu.loginPassword || "CamStu@2026");
+                                }}
+                                className="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] font-medium border border-slate-700 transition"
+                              >
+                                Set Password
+                              </button>
+                            )}
+                            <button
+                              onClick={() => {
+                                if (onNavigateToPassport) {
+                                  onNavigateToPassport(stu.id);
+                                } else {
+                                  alert(`Permanent Academic Passport: ${stu.id}\nStudent: ${stu.fullName}\nStatus: Cryptographically Verified\nGrade: ${stu.overallGradeOrCGPA}\nAttendance: ${stu.attendancePercentage}%`);
+                                }
+                              }}
+                              className="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium transition shadow"
+                            >
+                              View Passport
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     ))
@@ -370,6 +416,9 @@ export function AcademicManagementView({
           </div>
         </div>
       )}
+
+      {/* Faculty IDs, Subject Assignments & Timetable Schedule */}
+      {activeTab === "FACULTY_SCHEDULE" && <FacultyScheduleManager />}
 
       {/* Live Attendance Run */}
       {activeTab === "ATTENDANCE_RUN" && (

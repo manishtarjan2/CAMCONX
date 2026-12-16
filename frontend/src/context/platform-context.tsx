@@ -22,6 +22,7 @@ import {
   PlatformSubscriptionPrices,
   SubscriptionCadence,
   InstitutionType,
+  TimetableSlot,
 } from "@/types/campus";
 import {
   calculateLibraryFine,
@@ -42,6 +43,7 @@ import {
   INITIAL_AUDIT_LOGS,
   INITIAL_CLASSES,
   INITIAL_FEE_STRUCTURES,
+  INITIAL_TIMETABLE_SLOTS,
 } from "@/lib/seed-data";
 
 interface PlatformContextType {
@@ -101,10 +103,33 @@ interface PlatformContextType {
   createAssignment: (data: Partial<CampusAssignment>) => void;
   applyForPlacementDrive: (driveId: string) => void;
   currentUser: AuthenticatedUser | null;
-  loginUser: (identifier: string, role?: AuthenticatedUser["role"]) => boolean;
+  loginUser: (
+    identifier: string,
+    role?: AuthenticatedUser["role"],
+    password?: string
+  ) => { ok: boolean; error?: string };
   logoutUser: () => void;
   classes: CampusClass[];
   createClass: (classData: Omit<CampusClass, "id">) => CampusClass;
+  timetableSlots: TimetableSlot[];
+  createFacultyMember: (data: {
+    name: string;
+    email: string;
+    designation: string;
+    departmentOrWing: string;
+    qualification: string;
+    assignedSubjects: string[];
+    assignedClassesOrCourses: string[];
+    weeklyWorkloadHours?: number;
+    loginPassword: string;
+  }) => FacultyMember;
+  updateFacultyAssignment: (
+    facultyId: string,
+    updates: Partial<Pick<FacultyMember, "assignedSubjects" | "assignedClassesOrCourses" | "loginPassword" | "designation" | "departmentOrWing" | "status">>
+  ) => void;
+  resetStudentPassword: (studentId: string, newPassword: string) => void;
+  assignTimetableSlot: (slotData: Omit<TimetableSlot, "id" | "institutionId">) => TimetableSlot;
+  deleteTimetableSlot: (slotId: string) => void;
   uploadStudentMarks: (
     studentId: string,
     subject: string,
@@ -152,6 +177,7 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
   const [placements, setPlacements] = useState<CollegePlacementDrive[]>(INITIAL_PLACEMENTS);
   const [auditLogs, setAuditLogs] = useState<SecurityAuditRecord[]>(INITIAL_AUDIT_LOGS);
   const [classes, setClasses] = useState<CampusClass[]>(INITIAL_CLASSES);
+  const [timetableSlots, setTimetableSlots] = useState<TimetableSlot[]>(INITIAL_TIMETABLE_SLOTS);
   const [platformSubscriptionPrices, setPlatformSubscriptionPrices] =
     useState<PlatformSubscriptionPrices>({
       SCHOOL: { MONTHLY: 0, YEARLY: 0 },
@@ -767,61 +793,128 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
 
   const [currentUser, setCurrentUser] = useState<AuthenticatedUser | null>(null);
 
-  const loginUser = (identifier: string, requestedRole?: AuthenticatedUser["role"]) => {
-    // Recognize CAM-STU, CAM-FAC, or Email
-    const cleanId = identifier.trim().toUpperCase();
+  const loginUser = (
+    identifier: string,
+    requestedRole?: AuthenticatedUser["role"],
+    password?: string
+  ): { ok: boolean; error?: string } => {
+    const cleanRaw = identifier.trim();
+    const cleanId = cleanRaw.toUpperCase();
+    const cleanLower = cleanRaw.toLowerCase();
+    const providedPassword = password?.trim() ?? "";
+
+    if (!cleanRaw) {
+      return { ok: false, error: "Please enter your CAMCONX ID or email." };
+    }
+
     let userRole = requestedRole || "INSTITUTION_ADMIN";
     let userName = "Dr. Rajeshwar Sen (Admin)";
     let camId = "CAM-ADM-00000001";
     let targetInsId: string | undefined = currentInstitution.id;
     let targetInsName: string | undefined = currentInstitution.name;
+    let userEmail = cleanRaw.includes("@") ? cleanRaw : "";
+
+    const matchedFacultyByInput = faculty.find(
+      (f) => f.id.toUpperCase() === cleanId || f.email.toLowerCase() === cleanLower
+    );
+    const matchedStudentByInput = students.find(
+      (s) => s.id.toUpperCase() === cleanId || s.email.toLowerCase() === cleanLower
+    );
 
     if (userRole === "SUPER_ADMIN") {
       userName = "CAMCONX Platform Owner";
       camId = "CAM-PLAT-00000001";
       targetInsId = undefined;
       targetInsName = undefined;
-    } else if (cleanId.startsWith("CAM-STU") || userRole === "STUDENT") {
-      const matchStu = students.find((s) => s.id === cleanId) || students[0];
-      userRole = "STUDENT";
-      userName = matchStu.fullName;
-      camId = matchStu.id;
-      targetInsId = matchStu.currentInstitutionId;
-      targetInsName = matchStu.currentInstitutionName;
-      setActiveStudentId(matchStu.id);
-    } else if (cleanId.startsWith("CAM-FAC") || userRole === "FACULTY") {
-      const matchFac = faculty.find((f) => f.id === cleanId) || faculty[0];
+    } else if (cleanId.startsWith("CAM-FAC") || userRole === "FACULTY" || (!requestedRole && matchedFacultyByInput)) {
+      if (!matchedFacultyByInput) {
+        return {
+          ok: false,
+          error: "Faculty ID or email not found. Ask your school/college admin for your CAM-FAC ID.",
+        };
+      }
+      const expectedPassword = matchedFacultyByInput.loginPassword || "CamFac@2026";
+      if (!providedPassword || providedPassword !== expectedPassword) {
+        return {
+          ok: false,
+          error: "Invalid password. Enter the faculty password issued by your school or college.",
+        };
+      }
       userRole = "FACULTY";
-      userName = matchFac.name;
-      camId = matchFac.id;
+      userName = matchedFacultyByInput.name;
+      camId = matchedFacultyByInput.id;
+      userEmail = matchedFacultyByInput.email;
+      const facInstitution = institutions.find((ins) => ins.id === matchedFacultyByInput.institutionId);
+      if (facInstitution) {
+        targetInsId = facInstitution.id;
+        targetInsName = facInstitution.name;
+      }
+    } else if (cleanId.startsWith("CAM-STU") || userRole === "STUDENT" || (!requestedRole && matchedStudentByInput)) {
+      if (!matchedStudentByInput) {
+        return {
+          ok: false,
+          error: "Student ID or email not found. Check the CAM-STU ID issued by your school or college.",
+        };
+      }
+      const expectedPassword = matchedStudentByInput.loginPassword || "CamStu@2026";
+      if (!providedPassword || providedPassword !== expectedPassword) {
+        return {
+          ok: false,
+          error: "Invalid password. Enter the student password issued by your school or college.",
+        };
+      }
+      userRole = "STUDENT";
+      userName = matchedStudentByInput.fullName;
+      camId = matchedStudentByInput.id;
+      userEmail = matchedStudentByInput.email;
+      targetInsId = matchedStudentByInput.currentInstitutionId;
+      targetInsName = matchedStudentByInput.currentInstitutionName;
+      setActiveStudentId(matchedStudentByInput.id);
     } else if (userRole === "PARENT") {
+      if (!providedPassword) {
+        return { ok: false, error: "Password is required." };
+      }
       userRole = "PARENT";
       userName = "Vikram Sharma (Guardian)";
       camId = "CAM-PAR-00000001";
       if (students[0]) setActiveStudentId(students[0].id);
     } else if (cleanId.startsWith("CAM-LIB") || userRole === "LIBRARIAN") {
+      if (!providedPassword) {
+        return { ok: false, error: "Password is required." };
+      }
       userRole = "LIBRARIAN";
       userName = "Mrs. Sunita Ramanathan (Chief Librarian)";
       camId = "CAM-LIB-00000001";
     } else if (userRole === "ACCOUNTANT") {
+      if (!providedPassword) {
+        return { ok: false, error: "Password is required." };
+      }
       userRole = "ACCOUNTANT";
       userName = "Finance Accountant";
       camId = "CAM-ACC-00000001";
     } else if (cleanId.startsWith("CAM-TRP") || userRole === "TRANSPORT_MANAGER") {
+      if (!providedPassword) {
+        return { ok: false, error: "Password is required." };
+      }
       userRole = "TRANSPORT_MANAGER";
       userName = "Sardar Harpreet Singh (Fleet Incharge)";
       camId = "CAM-TRP-00000001";
     } else if (cleanId.startsWith("CAM-HST") || userRole === "HOSTEL_WARDEN") {
+      if (!providedPassword) {
+        return { ok: false, error: "Password is required." };
+      }
       userRole = "HOSTEL_WARDEN";
       userName = "Dr. K. S. Murthy (Chief Residential Warden)";
       camId = "CAM-HST-00000001";
+    } else if (!providedPassword) {
+      return { ok: false, error: "Password is required." };
     }
 
     const newUser: AuthenticatedUser = {
       id: `usr_${Date.now()}`,
       camId,
       fullName: userName,
-      email: identifier.includes("@") ? identifier : `${camId.toLowerCase()}@camconx.me`,
+      email: userEmail || `${camId.toLowerCase()}@camconx.me`,
       role: userRole,
       institutionId: targetInsId,
       institutionName: targetInsName,
@@ -833,7 +926,7 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
     if (targetInsId) {
       setCurrentInstitutionId(targetInsId);
     }
-    return true;
+    return { ok: true };
   };
 
   const logoutUser = () => {
@@ -1002,6 +1095,170 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
     return newClass;
   };
 
+  const createFacultyMember = (data: {
+    name: string;
+    email: string;
+    designation: string;
+    departmentOrWing: string;
+    qualification: string;
+    assignedSubjects: string[];
+    assignedClassesOrCourses: string[];
+    weeklyWorkloadHours?: number;
+    loginPassword: string;
+  }): FacultyMember => {
+    const nextNum = 1001 + faculty.length;
+    const nextId = `CAM-FAC-${String(nextNum).padStart(8, "0")}`;
+    const newFaculty: FacultyMember = {
+      id: nextId,
+      institutionId: currentInstitution.id,
+      name: data.name.trim(),
+      email: data.email.trim() || `${nextId.toLowerCase()}@camconx.me`,
+      designation: data.designation.trim() || "Subject Faculty",
+      departmentOrWing: data.departmentOrWing.trim() || "Academic Department",
+      qualification: data.qualification.trim() || "Postgraduate",
+      assignedSubjects: data.assignedSubjects,
+      assignedClassesOrCourses: data.assignedClassesOrCourses,
+      attendanceRate: 100,
+      weeklyWorkloadHours: data.weeklyWorkloadHours ?? 18,
+      status: "Active",
+      loginPassword: data.loginPassword.trim() || "CamFac@2026",
+    };
+
+    setFaculty((prev) => [newFaculty, ...prev]);
+    setInstitutions((prev) =>
+      prev.map((ins) =>
+        ins.id === currentInstitution.id
+          ? { ...ins, stats: { ...ins.stats, faculty: ins.stats.faculty + 1 } }
+          : ins
+      )
+    );
+    setAuditLogs((prev) => [
+      {
+        id: `AUD-${Math.floor(10000 + Math.random() * 90000)}`,
+        institutionId: currentInstitution.id,
+        timestamp: new Date().toISOString().replace("T", " ").slice(0, 19),
+        actor: "Institution Admin",
+        role: "INSTITUTION_ADMIN",
+        action: "FACULTY_CREDENTIALS_ISSUED",
+        targetResource: `${newFaculty.name} (${newFaculty.id}) provisioned with subjects`,
+        ipAddress: "127.0.0.1",
+        status: "SUCCESS",
+      },
+      ...prev,
+    ]);
+    return newFaculty;
+  };
+
+  const updateFacultyAssignment = (
+    facultyId: string,
+    updates: Partial<
+      Pick<
+        FacultyMember,
+        "assignedSubjects" | "assignedClassesOrCourses" | "loginPassword" | "designation" | "departmentOrWing" | "status"
+      >
+    >
+  ) => {
+    setFaculty((prev) =>
+      prev.map((member) => (member.id === facultyId ? { ...member, ...updates } : member))
+    );
+    setAuditLogs((prev) => [
+      {
+        id: `AUD-${Math.floor(10000 + Math.random() * 90000)}`,
+        institutionId: currentInstitution.id,
+        timestamp: new Date().toISOString().replace("T", " ").slice(0, 19),
+        actor: "Institution Admin",
+        role: "INSTITUTION_ADMIN",
+        action: "FACULTY_ASSIGNMENT_UPDATED",
+        targetResource: `Updated subjects/classes/credentials for ${facultyId}`,
+        ipAddress: "127.0.0.1",
+        status: "SUCCESS",
+      },
+      ...prev,
+    ]);
+  };
+
+  const resetStudentPassword = (studentId: string, newPassword: string) => {
+    const cleanPassword = newPassword.trim();
+    if (!cleanPassword) return;
+    setStudents((prev) =>
+      prev.map((stu) => (stu.id === studentId ? { ...stu, loginPassword: cleanPassword } : stu))
+    );
+    setAuditLogs((prev) => [
+      {
+        id: `AUD-${Math.floor(10000 + Math.random() * 90000)}`,
+        institutionId: currentInstitution.id,
+        timestamp: new Date().toISOString().replace("T", " ").slice(0, 19),
+        actor: "Institution Admin",
+        role: "INSTITUTION_ADMIN",
+        action: "STUDENT_PASSWORD_ISSUED",
+        targetResource: `Issued new login password for ${studentId}`,
+        ipAddress: "127.0.0.1",
+        status: "SUCCESS",
+      },
+      ...prev,
+    ]);
+  };
+
+  const assignTimetableSlot = (
+    slotData: Omit<TimetableSlot, "id" | "institutionId">
+  ): TimetableSlot => {
+    const existing = timetableSlots.find(
+      (slot) =>
+        slot.institutionId === currentInstitution.id &&
+        slot.targetClassOrCourse === slotData.targetClassOrCourse &&
+        slot.dayOfWeek === slotData.dayOfWeek &&
+        slot.periodNumber === slotData.periodNumber
+    );
+
+    const nextSlot: TimetableSlot = {
+      ...slotData,
+      id: existing?.id || `TT-${Date.now()}`,
+      institutionId: currentInstitution.id,
+    };
+
+    setTimetableSlots((prev) =>
+      existing
+        ? prev.map((slot) => (slot.id === existing.id ? nextSlot : slot))
+        : [...prev, nextSlot]
+    );
+
+    setFaculty((prev) =>
+      prev.map((member) => {
+        if (member.id !== slotData.facultyId) return member;
+        const subjects = new Set(member.assignedSubjects || []);
+        subjects.add(slotData.subject);
+        const classList = new Set(member.assignedClassesOrCourses || []);
+        classList.add(slotData.targetClassOrCourse);
+        return {
+          ...member,
+          assignedSubjects: Array.from(subjects),
+          assignedClassesOrCourses: Array.from(classList),
+        };
+      })
+    );
+
+    setAuditLogs((prev) => [
+      {
+        id: `AUD-${Math.floor(10000 + Math.random() * 90000)}`,
+        institutionId: currentInstitution.id,
+        timestamp: new Date().toISOString().replace("T", " ").slice(0, 19),
+        actor: "Academic Coordinator",
+        role: "INSTITUTION_ADMIN",
+        action: "TIMETABLE_SCHEDULE_ASSIGNED",
+        targetResource: `${slotData.dayOfWeek} P${slotData.periodNumber}: ${slotData.subject} -> ${slotData.facultyName} (${slotData.targetClassOrCourse})`,
+        ipAddress: "127.0.0.1",
+        status: "SUCCESS",
+      },
+      ...prev,
+    ]);
+
+    return nextSlot;
+  };
+
+  const deleteTimetableSlot = (slotId: string) => {
+    setTimetableSlots((prev) => prev.filter((slot) => slot.id !== slotId));
+  };
+
   const uploadStudentMarks = (
     studentId: string,
     subject: string,
@@ -1114,6 +1371,12 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
         logoutUser,
         classes,
         createClass,
+        timetableSlots,
+        createFacultyMember,
+        updateFacultyAssignment,
+        resetStudentPassword,
+        assignTimetableSlot,
+        deleteTimetableSlot,
         uploadStudentMarks,
         updateInstitutionModules,
         updateInstitutionDetails: (data: Partial<Institution>) => {

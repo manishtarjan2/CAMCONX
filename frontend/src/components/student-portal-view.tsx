@@ -27,7 +27,7 @@ import {
   buildStudentWeekDays,
   formatTodayBanner,
   getDefaultWeekdayKey,
-  getStudentScheduleForDay,
+  getStudentScheduleWithAssignments,
   getStudentUpcomingExams,
   WeekdayKey,
 } from "@/lib/student-schedule";
@@ -47,6 +47,7 @@ export function StudentPortalView({
     fees,
     libraryBooks,
     libraryLoans,
+    timetableSlots,
     createLibraryFineInvoice,
   } = usePlatform();
   const [activeSubTab, setActiveSubTab] = useState<
@@ -89,20 +90,28 @@ export function StudentPortalView({
     : selectedDay.isPast
     ? "past"
     : "future";
-  const selectedDaySchedule = getStudentScheduleForDay(
+  const studentClassSlots = timetableSlots.filter(
+    (slot) =>
+      slot.institutionId === student.currentInstitutionId &&
+      slot.targetClassOrCourse === student.currentProgramOrClass
+  );
+
+  const selectedDaySchedule = getStudentScheduleWithAssignments(
     selectedDay.key,
     isCollege,
     selectedDayRelation,
-    now
+    now,
+    studentClassSlots
   );
 
   const todayKey = getDefaultWeekdayKey(now);
   const todayDayInfo = weekDays.find((d) => d.key === todayKey) || weekDays[0];
-  const todaySchedule = getStudentScheduleForDay(
+  const todaySchedule = getStudentScheduleWithAssignments(
     todayDayInfo.key,
     isCollege,
     todayDayInfo.isToday ? "today" : "future",
-    now
+    now,
+    studentClassSlots
   );
   const upcomingExams = getStudentUpcomingExams(isCollege);
   const announcements = currentInstitution.website.announcements || [];

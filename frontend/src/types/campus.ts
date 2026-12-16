@@ -141,19 +141,37 @@ export interface StudentRecord {
     total: number;
     grade: string;
   }>;
+  loginPassword?: string;
 }
 
 export interface FacultyMember {
   id: string; // CAM-FAC-00000001
+  institutionId?: string;
   name: string;
   email: string;
   designation: string;
   departmentOrWing: string;
   assignedClassesOrCourses: string[];
+  assignedSubjects?: string[];
   attendanceRate: number;
   qualification: string;
   weeklyWorkloadHours: number;
   status: 'Active' | 'On Leave';
+  loginPassword?: string;
+}
+
+export interface TimetableSlot {
+  id: string;
+  institutionId: string;
+  targetClassOrCourse: string;
+  dayOfWeek: 'MON' | 'TUE' | 'WED' | 'THU' | 'FRI' | 'SAT';
+  periodNumber: number;
+  timeSlot: string;
+  subject: string;
+  facultyId: string;
+  facultyName: string;
+  room: string;
+  type: 'Lecture' | 'Lab' | 'Tutorial';
 }
 
 export interface FeeCharge {
