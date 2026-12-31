@@ -108,12 +108,7 @@ export function AcademicPassportView() {
         })
       : [];
 
-  React.useEffect(() => {
-    if (visibleStudents.length > 0 && !visibleStudents.some((item) => item.id === selectedStudentId)) {
-      setSelectedStudentId(visibleStudents[0].id);
-    }
-  }, [selectedClassId, selectedSection, activeStudentId, selectedStudentId, visibleStudents.length]);
-
+  const [shareFeedback, setShareFeedback] = useState<string | null>(null);
   const student = visibleStudents.find((s) => s.id === selectedStudentId) || visibleStudents[0];
   if (!student) {
     return (
@@ -391,15 +386,18 @@ export function AcademicPassportView() {
               {visibleStudents.length > 1 ? `Download ${visibleStudents.length} ID Cards` : "Download ID Card"}
             </button>
             <button
+              type="button"
               onClick={() => {
-                navigator.clipboard?.writeText?.(`https://verify.camconx.me/passport/${student.id}`);
-                alert(`Public Verification URL copied to clipboard!\n\nhttps://verify.camconx.me/passport/${student.id}\nEmployers and universities can verify credentials without tampering.`);
+                const verifyUrl = `https://verify.camconx.me/passport/${student.id}`;
+                navigator.clipboard?.writeText?.(verifyUrl);
+                setShareFeedback(`Copied verification URL: ${verifyUrl}`);
+                setTimeout(() => setShareFeedback(null), 4000);
               }}
               className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-medium text-xs flex items-center gap-1.5 transition border border-slate-700"
               title="Share Verification Link"
             >
               <Share2 className="w-3.5 h-3.5 text-sky-400" />
-              Share Link
+              {shareFeedback ? "Copied!" : "Share Link"}
             </button>
             <button
               onClick={() => setIsTransferModalOpen(true)}

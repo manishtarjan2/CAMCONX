@@ -97,7 +97,7 @@ export function FeesAndPaymentsView() {
   const [bulkBillDueDate, setBulkBillDueDate] = useState("2026-12-31");
   const [bulkClassId, setBulkClassId] = useState("ALL");
   const [bulkSection, setBulkSection] = useState("ALL");
-  const [editCharges, setEditCharges] = useState<Array<{ id: string; name: string; amount: number; mandatory: boolean }>>([]);
+  const [editCharges, setEditCharges] = useState<FeeCharge[]>([]);
   const bulkSections = Array.from(new Set(campusClasses
     .filter((item) => bulkClassId === "ALL" || item.id === bulkClassId)
     .map((item) => item.sectionOrBranch)
@@ -156,9 +156,21 @@ export function FeesAndPaymentsView() {
     .filter((charge) => charge.mandatory)
     .reduce((sum, charge) => sum + charge.amount, 0);
 
-  React.useEffect(() => {
-    setEditCharges(structureCharges.map((charge) => ({ ...charge })));
-  }, [bulkClassId, bulkSection, selectedClassStructure?.id]);
+  const syncChargesForClass = (classId: string) => {
+    const cls = campusClasses.find((item) => item.id === classId);
+    if (!cls) {
+      setEditCharges([]);
+      return;
+    }
+    const matchedStructure = feeStructures.find(
+      (structure) =>
+        structure.institutionId === currentInstitution.id &&
+        (structure.targetClassId === cls.id ||
+          structure.targetClassOrCourse === `${cls.name} — ${cls.sectionOrBranch}` ||
+          structure.targetClassOrCourse.includes(cls.name))
+    );
+    setEditCharges((matchedStructure?.charges || []).map((charge) => ({ ...charge })));
+  };
 
   const updateEditCharge = (index: number, field: "name" | "amount" | "mandatory", value: string | number | boolean) => {
     setEditCharges((previous) => previous.map((charge, chargeIndex) =>
@@ -701,8 +713,10 @@ export function FeesAndPaymentsView() {
                 <select
                   value={bulkClassId}
                   onChange={(event) => {
-                    setBulkClassId(event.target.value);
+                    const nextClassId = event.target.value;
+                    setBulkClassId(nextClassId);
                     setBulkSection("ALL");
+                    syncChargesForClass(nextClassId);
                   }}
                   className="h-9 min-w-40 rounded-xl border border-slate-800 bg-slate-950 px-3 text-xs text-white"
                 >

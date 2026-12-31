@@ -1,6 +1,6 @@
 "use client";
 
-import React, { createContext, useContext, useState, useEffect } from "react";
+import React, { createContext, useContext, useState } from "react";
 import {
   Institution,
   StudentRecord,
@@ -90,15 +90,15 @@ interface PlatformContextType {
   platformSubscriptionPrices: PlatformSubscriptionPrices;
   platformSubscriptionInvoices: PlatformSubscriptionInvoice[];
   activeRole:
-    | "SUPER_ADMIN"
-    | "INSTITUTION_ADMIN"
-    | "FACULTY"
-    | "STUDENT"
-    | "PARENT"
-    | "LIBRARIAN"
-    | "ACCOUNTANT"
-    | "TRANSPORT_MANAGER"
-    | "HOSTEL_WARDEN";
+  | "SUPER_ADMIN"
+  | "INSTITUTION_ADMIN"
+  | "FACULTY"
+  | "STUDENT"
+  | "PARENT"
+  | "LIBRARIAN"
+  | "ACCOUNTANT"
+  | "TRANSPORT_MANAGER"
+  | "HOSTEL_WARDEN";
   activeStudentId: string;
   selectInstitution: (id: string) => void;
   setActiveRole: (
@@ -246,7 +246,7 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
   const [fees, setFees] = useState<FeeTransaction[]>(INITIAL_FEES);
   const [feeStructures, setFeeStructures] = useState<FeeStructure[]>(INITIAL_FEE_STRUCTURES);
   const [admissions, setAdmissions] = useState<AdmissionInquiry[]>(INITIAL_ADMISSIONS);
-  const [transportRoutes, setTransportRoutes] = useState<TransportRoute[]>(INITIAL_ROUTES);
+  const [transportRoutes] = useState<TransportRoute[]>(INITIAL_ROUTES);
   const [hostelBlocks, setHostelBlocks] = useState<HostelBlock[]>(INITIAL_HOSTELS);
   const [hostelAllocations, setHostelAllocations] = useState<HostelAllocation[]>(
     INITIAL_HOSTEL_ALLOCATIONS
@@ -293,17 +293,12 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
   const currentInstitution =
     institutions.find((ins) => ins.id === currentInstitutionId) || institutions[0];
 
-  useEffect(() => {
-    const studentInCurrent = students.find(
-      (s) => s.currentInstitutionId === currentInstitution.id
-    );
-    if (studentInCurrent) {
-      setActiveStudentId(studentInCurrent.id);
-    }
-  }, [currentInstitutionId]);
-
   const selectInstitution = (id: string) => {
     setCurrentInstitutionId(id);
+    const studentInTarget = students.find((s) => s.currentInstitutionId === id);
+    if (studentInTarget) {
+      setActiveStudentId(studentInTarget.id);
+    }
   };
 
   const updateStudentIdDetails = (
@@ -313,10 +308,10 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
     setStudents((prev) => prev.map((student) =>
       student.id === studentId
         ? {
-            ...student,
-            address: details.address?.trim() || "",
-            bloodGroup: details.bloodGroup?.trim().toUpperCase() || "",
-          }
+          ...student,
+          address: details.address?.trim() || "",
+          bloodGroup: details.bloodGroup?.trim().toUpperCase() || "",
+        }
         : student
     ));
   };
@@ -381,11 +376,11 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
     setPlatformSubscriptionInvoices((previous) => previous.map((item) =>
       item.id === invoiceId
         ? {
-            ...item,
-            status: "PAID",
-            paidAt: new Date().toISOString().slice(0, 10),
-            paymentReference: paymentReference?.trim() || undefined,
-          }
+          ...item,
+          status: "PAID",
+          paidAt: new Date().toISOString().slice(0, 10),
+          paymentReference: paymentReference?.trim() || undefined,
+        }
         : item
     ));
     return true;
@@ -726,12 +721,12 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
       prev.map((ins) =>
         ins.id === currentInstitution.id
           ? {
-              ...ins,
-              stats: {
-                ...ins.stats,
-                students: ins.stats.students + 1,
-              },
-            }
+            ...ins,
+            stats: {
+              ...ins.stats,
+              students: ins.stats.students + 1,
+            },
+          }
           : ins
       )
     );
@@ -1069,15 +1064,15 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
     const matchedClass = targetClassId
       ? classes.find((campusClass) => campusClass.id === targetClassId)
       : classes.find((campusClass) =>
-      campusClass.institutionId === student.currentInstitutionId
+        campusClass.institutionId === student.currentInstitutionId
         && student.currentProgramOrClass.toLowerCase().includes(campusClass.name.toLowerCase())
-    );
+      );
     const structure = feeStructures.find((item) =>
       item.institutionId === student.currentInstitutionId
-        && (matchedClass
-          ? item.targetClassId === matchedClass.id
-            || item.targetClassOrCourse === `${matchedClass.name} — ${matchedClass.sectionOrBranch}`
-          : item.targetClassOrCourse === student.currentProgramOrClass)
+      && (matchedClass
+        ? item.targetClassId === matchedClass.id
+        || item.targetClassOrCourse === `${matchedClass.name} — ${matchedClass.sectionOrBranch}`
+        : item.targetClassOrCourse === student.currentProgramOrClass)
     );
     const baseCharges = baseChargesOverride
       ?? structure?.charges.filter((charge) => charge.mandatory || charge.amount > 0)
@@ -1133,14 +1128,14 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
 
       const matchedClass = classes.find((campusClass) =>
         campusClass.institutionId === student.currentInstitutionId
-          && student.currentProgramOrClass.toLowerCase().includes(campusClass.name.toLowerCase())
+        && student.currentProgramOrClass.toLowerCase().includes(campusClass.name.toLowerCase())
       );
       const structure = feeStructures.find((item) =>
         item.institutionId === student.currentInstitutionId
-          && (matchedClass
-            ? item.targetClassId === matchedClass.id
-              || item.targetClassOrCourse === `${matchedClass.name} — ${matchedClass.sectionOrBranch}`
-            : item.targetClassOrCourse === student.currentProgramOrClass)
+        && (matchedClass
+          ? item.targetClassId === matchedClass.id
+          || item.targetClassOrCourse === `${matchedClass.name} — ${matchedClass.sectionOrBranch}`
+          : item.targetClassOrCourse === student.currentProgramOrClass)
       );
       const baseCharges = structure?.charges.filter((charge) => charge.mandatory || charge.amount > 0) ?? [];
       const amount = baseCharges.reduce((sum, charge) => sum + charge.amount, 0);
@@ -1610,15 +1605,15 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
       prev.map((ins) =>
         ins.id === currentInstitution.id
           ? {
-              ...ins,
-              website: {
-                ...ins.website,
-                announcements: [
-                  newAnnouncement,
-                  ...ins.website.announcements.filter((a) => !a.includes(`(${data.className} • ${data.examTerm})`)),
-                ],
-              },
-            }
+            ...ins,
+            website: {
+              ...ins.website,
+              announcements: [
+                newAnnouncement,
+                ...ins.website.announcements.filter((a) => !a.includes(`(${data.className} • ${data.examTerm})`)),
+              ],
+            },
+          }
           : ins
       )
     );
@@ -1671,15 +1666,15 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
         prev.map((ins) =>
           ins.id === currentInstitution.id
             ? {
-                ...ins,
-                website: {
-                  ...ins.website,
-                  announcements: [
-                    `${newNotice.title}: ${newNotice.message}`,
-                    ...ins.website.announcements,
-                  ],
-                },
-              }
+              ...ins,
+              website: {
+                ...ins.website,
+                announcements: [
+                  `${newNotice.title}: ${newNotice.message}`,
+                  ...ins.website.announcements,
+                ],
+              },
+            }
             : ins
         )
       );
@@ -1693,9 +1688,8 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
         actor: newNotice.sentBy,
         role: newNotice.sentByRole,
         action: "CAMPUS_NOTICE_CIRCULATED",
-        targetResource: `[${newNotice.category}] ${newNotice.title} -> ${newNotice.audience}${
-          newNotice.targetClassOrCourse ? ` (${newNotice.targetClassOrCourse})` : ""
-        }`,
+        targetResource: `[${newNotice.category}] ${newNotice.title} -> ${newNotice.audience}${newNotice.targetClassOrCourse ? ` (${newNotice.targetClassOrCourse})` : ""
+          }`,
         ipAddress: "127.0.0.1",
         status: "SUCCESS",
       },
@@ -1918,9 +1912,9 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
       prev.map((block) =>
         block.id === target.blockId
           ? {
-              ...block,
-              allocatedBeds: Math.max(0, block.allocatedBeds - 1),
-            }
+            ...block,
+            allocatedBeds: Math.max(0, block.allocatedBeds - 1),
+          }
           : block
       )
     );

@@ -30,7 +30,6 @@ import {
   Sliders,
   LogIn,
   LogOut,
-  User,
   Users,
   Sun,
   Moon,
@@ -38,24 +37,33 @@ import {
   Bus,
 } from "lucide-react";
 
+type AppTab =
+  | "PLATFORM"
+  | "DASHBOARD"
+  | "ACADEMICS"
+  | "PASSPORT"
+  | "FEES"
+  | "OPERATIONS"
+  | "ADVANCED"
+  | "SETTINGS"
+  | "WEBSITE"
+  | "PLATFORM_ADMIN";
+
 function MainPlatformApp() {
-  const { currentInstitution, selectInstitution, activeRole, setActiveRole, currentUser, logoutUser } = usePlatform();
-  const [activeTab, setActiveTab] = useState<
-    "PLATFORM" | "DASHBOARD" | "ACADEMICS" | "PASSPORT" | "FEES" | "OPERATIONS" | "ADVANCED" | "SETTINGS" | "WEBSITE"
-      | "PLATFORM_ADMIN"
-  >(() => currentUser ? "DASHBOARD" : "PLATFORM");
+  const { currentInstitution, selectInstitution, currentUser, logoutUser } = usePlatform();
+  const [selectedTab, setSelectedTab] = useState<AppTab>(() => (currentUser ? "DASHBOARD" : "PLATFORM"));
   const [isRegisterOpen, setIsRegisterOpen] = useState(false);
   const [isLoginOpen, setIsLoginOpen] = useState(false);
   const [loginPreFill, setLoginPreFill] = useState<string | undefined>(undefined);
   const [loginEntryMode, setLoginEntryMode] = useState<"STANDARD" | "PLATFORM_ADMIN">("STANDARD");
-  const [theme, setTheme] = useState<"light" | "dark">("light");
+  const [theme, setTheme] = useState<"light" | "dark">(() => {
+    if (typeof window === "undefined") return "light";
+    return window.localStorage.getItem("camconx-theme") === "dark" ? "dark" : "light";
+  });
 
   React.useEffect(() => {
-    const savedTheme = window.localStorage.getItem("camconx-theme");
-    const nextTheme = savedTheme === "dark" ? "dark" : "light";
-    setTheme(nextTheme);
-    document.documentElement.dataset.theme = nextTheme;
-  }, []);
+    document.documentElement.dataset.theme = theme;
+  }, [theme]);
 
   const toggleTheme = () => {
     const nextTheme = theme === "light" ? "dark" : "light";
@@ -66,7 +74,7 @@ function MainPlatformApp() {
 
   const effectiveRole = currentUser?.role ?? "PUBLIC";
 
-  const roleTabs: Record<string, Array<"PLATFORM" | "DASHBOARD" | "ACADEMICS" | "PASSPORT" | "FEES" | "OPERATIONS" | "ADVANCED" | "SETTINGS" | "WEBSITE" | "PLATFORM_ADMIN">> = {
+  const roleTabs: Record<string, Array<AppTab>> = {
     PUBLIC: ["PLATFORM", "WEBSITE"],
     STUDENT: ["DASHBOARD", "PASSPORT", "FEES", "ADVANCED", "WEBSITE"],
     PARENT: ["DASHBOARD", "PASSPORT", "FEES", "WEBSITE"],
@@ -79,19 +87,16 @@ function MainPlatformApp() {
     SUPER_ADMIN: ["PLATFORM_ADMIN", "PLATFORM", "DASHBOARD"],
   };
 
-  const hasTabAccess = (tab: typeof activeTab) => roleTabs[effectiveRole]?.includes(tab) ?? false;
-
-  React.useEffect(() => {
-    if (effectiveRole === "PUBLIC" && activeTab !== "PLATFORM" && activeTab !== "WEBSITE") {
-      setActiveTab("PLATFORM");
-    }
-  }, [effectiveRole, activeTab]);
-
-  React.useEffect(() => {
-    if (!hasTabAccess(activeTab)) {
-      setActiveTab(effectiveRole === "INSTITUTION_ADMIN" || effectiveRole === "SUPER_ADMIN" ? "DASHBOARD" : roleTabs[effectiveRole]?.[0] || "DASHBOARD");
-    }
-  }, [effectiveRole, activeTab]);
+  const hasTabAccess = (tab: AppTab) => roleTabs[effectiveRole]?.includes(tab) ?? false;
+  const activeTab: AppTab =
+    effectiveRole === "PUBLIC" && selectedTab !== "PLATFORM" && selectedTab !== "WEBSITE"
+      ? "PLATFORM"
+      : hasTabAccess(selectedTab)
+        ? selectedTab
+        : effectiveRole === "INSTITUTION_ADMIN" || effectiveRole === "SUPER_ADMIN"
+          ? "DASHBOARD"
+          : roleTabs[effectiveRole]?.[0] || "DASHBOARD";
+  const setActiveTab = (tab: AppTab) => setSelectedTab(tab);
 
   const handleLaunchCampusFromHub = (institutionId: string) => {
     selectInstitution(institutionId);
@@ -764,9 +769,9 @@ function MainPlatformApp() {
             {effectiveRole === "FACULTY" ? (
               <FacultyPortalView />
             ) : effectiveRole === "STUDENT" ? (
-              <StudentPortalView onNavigateTab={setActiveTab as any} />
+              <StudentPortalView onNavigateTab={(tab) => setActiveTab(tab)} />
             ) : effectiveRole === "PARENT" ? (
-              <ParentPortalView onNavigateTab={setActiveTab as any} />
+              <ParentPortalView onNavigateTab={(tab) => setActiveTab(tab)} />
             ) : effectiveRole === "LIBRARIAN" ? (
               <LibrarianWorkstationView />
             ) : effectiveRole === "HOSTEL_WARDEN" ? (
@@ -776,14 +781,14 @@ function MainPlatformApp() {
             ) : (
               <CampusDashboardOverview
                 onOpenRegister={!currentUser ? () => setIsRegisterOpen(true) : undefined}
-                onNavigateTab={setActiveTab as any}
+                onNavigateTab={(tab) => setActiveTab(tab)}
               />
             )}
           </>
         )}
         {activeTab === "ACADEMICS" && hasTabAccess("ACADEMICS") && (
           <AcademicManagementView
-            onNavigateToPassport={(studentId) => {
+            onNavigateToPassport={() => {
               setActiveTab("PASSPORT");
             }}
           />

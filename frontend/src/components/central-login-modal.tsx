@@ -28,49 +28,49 @@ const FACILITY_LOGIN_OPTIONS: Array<{
   label: string;
   description: string;
 }> = [
-  {
-    role: "LIBRARIAN",
-    identifier: "CAM-LIB-00000001",
-    emoji: "📚",
-    label: "Librarian",
-    description: "Books & circulation",
-  },
-  {
-    role: "TRANSPORT_MANAGER",
-    identifier: "CAM-TRP-00000001",
-    emoji: "🚌",
-    label: "Transport",
-    description: "Buses & routes",
-  },
-  {
-    role: "HOSTEL_WARDEN",
-    identifier: "CAM-HST-00000001",
-    emoji: "🏠",
-    label: "Hostel Warden",
-    description: "Rooms & residents",
-  },
-  {
-    role: "FACULTY",
-    identifier: "CAM-FAC-00001001",
-    emoji: "🧑‍🏫",
-    label: "Faculty",
-    description: "Classes & coursework",
-  },
-  {
-    role: "ACCOUNTANT",
-    identifier: "CAM-ACC-00000001",
-    emoji: "💳",
-    label: "Accountant",
-    description: "Campus fees",
-  },
-  {
-    role: "INSTITUTION_ADMIN",
-    identifier: "admin@camconx.me",
-    emoji: "🏫",
-    label: "Campus Admin",
-    description: "Campus management",
-  },
-];
+    {
+      role: "LIBRARIAN",
+      identifier: "CAM-LIB-00000001",
+      emoji: "📚",
+      label: "Librarian",
+      description: "Books & circulation",
+    },
+    {
+      role: "TRANSPORT_MANAGER",
+      identifier: "CAM-TRP-00000001",
+      emoji: "🚌",
+      label: "Transport",
+      description: "Buses & routes",
+    },
+    {
+      role: "HOSTEL_WARDEN",
+      identifier: "CAM-HST-00000001",
+      emoji: "🏠",
+      label: "Hostel Warden",
+      description: "Rooms & residents",
+    },
+    {
+      role: "FACULTY",
+      identifier: "CAM-FAC-00001001",
+      emoji: "🧑‍🏫",
+      label: "Faculty",
+      description: "Classes & coursework",
+    },
+    {
+      role: "ACCOUNTANT",
+      identifier: "CAM-ACC-00000001",
+      emoji: "💳",
+      label: "Accountant",
+      description: "Campus fees",
+    },
+    {
+      role: "INSTITUTION_ADMIN",
+      identifier: "admin@camconx.me",
+      emoji: "🏫",
+      label: "Campus Admin",
+      description: "Campus management",
+    },
+  ];
 
 export function CentralLoginModal({
   isOpen,
@@ -106,8 +106,8 @@ export function CentralLoginModal({
     (initialRole || "STUDENT") === "STUDENT"
       ? "CamStu@2026"
       : initialRole === "FACULTY"
-      ? "CamFac@2026"
-      : "Demo@2026"
+        ? "CamFac@2026"
+        : "Demo@2026"
   );
   const [showPassword, setShowPassword] = useState(false);
   const [loginError, setLoginError] = useState<string | null>(null);
@@ -140,7 +140,7 @@ export function CentralLoginModal({
 
     try {
       confetti({ particleCount: 50, spread: 60, origin: { y: 0.6 } });
-    } catch {}
+    } catch { }
 
     setTimeout(() => {
       setShowSuccessToast(false);
@@ -211,11 +211,10 @@ export function CentralLoginModal({
                       setPassword(getDemoPasswordForRole("STUDENT"));
                       setLoginError(null);
                     }}
-                    className={`p-3.5 rounded-xl font-medium border text-left transition flex items-start gap-3 ${
-                      role === "STUDENT"
-                        ? "bg-indigo-600/25 border-indigo-500 text-white shadow-lg shadow-indigo-600/10"
-                        : "bg-slate-950/70 border-slate-800 text-slate-400 hover:text-white"
-                    }`}
+                    className={`p-3.5 rounded-xl font-medium border text-left transition flex items-start gap-3 ${role === "STUDENT"
+                      ? "bg-indigo-600/25 border-indigo-500 text-white shadow-lg shadow-indigo-600/10"
+                      : "bg-slate-950/70 border-slate-800 text-slate-400 hover:text-white"
+                      }`}
                   >
                     <div className="p-2 rounded-lg bg-indigo-500/10 text-indigo-400 mt-0.5">
                       <GraduationCap className="w-4 h-4" />
@@ -237,11 +236,10 @@ export function CentralLoginModal({
                       setPassword(getDemoPasswordForRole("PARENT"));
                       setLoginError(null);
                     }}
-                    className={`p-3.5 rounded-xl font-medium border text-left transition flex items-start gap-3 ${
-                      role === "PARENT"
-                        ? "bg-indigo-600/25 border-indigo-500 text-white shadow-lg shadow-indigo-600/10"
-                        : "bg-slate-950/70 border-slate-800 text-slate-400 hover:text-white"
-                    }`}
+                    className={`p-3.5 rounded-xl font-medium border text-left transition flex items-start gap-3 ${role === "PARENT"
+                      ? "bg-indigo-600/25 border-indigo-500 text-white shadow-lg shadow-indigo-600/10"
+                      : "bg-slate-950/70 border-slate-800 text-slate-400 hover:text-white"
+                      }`}
                   >
                     <div className="p-2 rounded-lg bg-sky-500/10 text-sky-400 mt-0.5">
                       <Users className="w-4 h-4" />
@@ -267,11 +265,10 @@ export function CentralLoginModal({
                   }
                   setLoginError(null);
                 }}
-                className={`cursor-pointer p-3.5 rounded-xl bg-gradient-to-r transition group flex items-center justify-between ${
-                  theme === "light"
-                    ? "from-white via-slate-50 to-indigo-50 border border-slate-200 hover:border-indigo-300"
-                    : "from-slate-950/90 via-slate-900 to-indigo-950/30 border border-slate-800 hover:border-indigo-500/50"
-                }`}
+                className={`cursor-pointer p-3.5 rounded-xl bg-gradient-to-r transition group flex items-center justify-between ${theme === "light"
+                  ? "from-white via-slate-50 to-indigo-50 border border-slate-200 hover:border-indigo-300"
+                  : "from-slate-950/90 via-slate-900 to-indigo-950/30 border border-slate-800 hover:border-indigo-500/50"
+                  }`}
               >
                 <div className="flex items-center gap-3">
                   <div className="p-2 rounded-lg bg-amber-500/10 text-amber-400 border border-amber-500/20 group-hover:scale-105 transition">
@@ -281,11 +278,10 @@ export function CentralLoginModal({
                     <div className="text-xs font-bold text-white flex items-center gap-1.5">
                       Campus Staff & Facility Logins Cluster
                       <span
-                        className={`text-[10px] px-1.5 py-0.2 rounded font-mono ${
-                          theme === "light"
-                            ? "bg-indigo-100 text-indigo-800"
-                            : "bg-indigo-500/20 text-indigo-300"
-                        }`}
+                        className={`text-[10px] px-1.5 py-0.2 rounded font-mono ${theme === "light"
+                          ? "bg-indigo-100 text-indigo-800"
+                          : "bg-indigo-500/20 text-indigo-300"
+                          }`}
                       >
                         6 Portals
                       </span>
@@ -296,11 +292,10 @@ export function CentralLoginModal({
                   </div>
                 </div>
                 <div
-                  className={`flex items-center gap-1 text-xs font-semibold pl-2 shrink-0 ${
-                    theme === "light"
-                      ? "text-indigo-700 group-hover:text-indigo-800"
-                      : "text-indigo-400 group-hover:text-indigo-300"
-                  }`}
+                  className={`flex items-center gap-1 text-xs font-semibold pl-2 shrink-0 ${theme === "light"
+                    ? "text-indigo-700 group-hover:text-indigo-800"
+                    : "text-indigo-400 group-hover:text-indigo-300"
+                    }`}
                 >
                   <span>Open Facilities</span>
                   <ChevronRight className="w-4 h-4" />
@@ -340,11 +335,10 @@ export function CentralLoginModal({
                           setPassword(getDemoPasswordForRole(option.role));
                           setLoginError(null);
                         }}
-                        className={`w-32 shrink-0 rounded-xl border p-3 text-center transition ${
-                          role === option.role
-                            ? "border-indigo-500 bg-indigo-600/20 font-semibold text-white"
-                            : "border-slate-800 bg-slate-950/70 text-slate-400 hover:border-slate-600 hover:text-white"
-                        }`}
+                        className={`w-32 shrink-0 rounded-xl border p-3 text-center transition ${role === option.role
+                          ? "border-indigo-500 bg-indigo-600/20 font-semibold text-white"
+                          : "border-slate-800 bg-slate-950/70 text-slate-400 hover:border-slate-600 hover:text-white"
+                          }`}
                       >
                         <span aria-hidden="true" className="mb-1 block text-2xl">{option.emoji}</span>
                         <span className="block font-bold text-white">{option.label}</span>
@@ -434,10 +428,10 @@ export function CentralLoginModal({
               {role === "STUDENT"
                 ? "ROLE: LEARNER"
                 : role === "PARENT"
-                ? "ROLE: GUARDIAN"
-                : role === "SUPER_ADMIN"
-                ? "ROLE: PLATFORM OWNER"
-                : `FACILITY: ${role}`}
+                  ? "ROLE: GUARDIAN"
+                  : role === "SUPER_ADMIN"
+                    ? "ROLE: PLATFORM OWNER"
+                    : `FACILITY: ${role}`}
             </span>
           </div>
 

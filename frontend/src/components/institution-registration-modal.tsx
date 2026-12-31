@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { usePlatform } from "@/context/platform-context";
+import type { Institution } from "@/types/campus";
 import {
   GraduationCap,
   Building2,
@@ -77,7 +78,7 @@ export function InstitutionRegistrationModal({
     admissionsFunnel: true,
   });
 
-  const [createdIns, setCreatedIns] = useState<any>(null);
+  const [createdIns, setCreatedIns] = useState<Institution | null>(null);
 
   if (!isOpen) return null;
 

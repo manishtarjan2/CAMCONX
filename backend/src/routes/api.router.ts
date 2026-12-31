@@ -4,7 +4,8 @@ import { TenantRequest } from '../middlewares/tenant.middleware.js';
 export const apiRouter = Router();
 
 // 1. Health check & System Diagnostic
-apiRouter.get('/health', (req: Request, res: Response) => {
+apiRouter.get('/health', (_req: Request, res: Response) => {
+  res.setHeader('Cache-Control', 'no-store');
   res.json({
     status: 'healthy',
     timestamp: new Date().toISOString(),
@@ -16,6 +17,7 @@ apiRouter.get('/health', (req: Request, res: Response) => {
 
 // 2. Institutions & Multi-Tenant Registry
 apiRouter.get('/institutions', (req: TenantRequest, res: Response) => {
+  res.setHeader('Cache-Control', 'private, max-age=30, stale-while-revalidate=60');
   res.json({
     success: true,
     activeTenant: req.tenantId,

@@ -18,6 +18,7 @@ import {
   Navigation,
 } from "lucide-react";
 import confetti from "canvas-confetti";
+import type { AdmissionInquiry } from "@/types/campus";
 import { StudentAdmissionModal } from "./student-admission-modal";
 
 export function CampusOperationsHubView() {
@@ -179,13 +180,14 @@ export function CampusOperationsHubView() {
                     {adm.stage !== "ENROLLED" ? (
                       <button
                         onClick={() => {
-                          const nextStages: Record<string, any> = {
+                          const nextStages: Record<string, AdmissionInquiry["stage"]> = {
                             INQUIRY: "DOCUMENT_VERIFIED",
                             DOCUMENT_VERIFIED: "ENTRANCE_TEST",
                             ENTRANCE_TEST: "OFFERED",
                             OFFERED: "ENROLLED",
                           };
                           const next = nextStages[adm.stage];
+                          if (!next) return;
                           advanceAdmissionStage(adm.id, next);
                           if (next === "ENROLLED") {
                             try {

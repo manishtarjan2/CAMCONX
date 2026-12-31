@@ -61,6 +61,9 @@ export function AdvancedCampusModulesView() {
   const [showFullBorrowerProfile, setShowFullBorrowerProfile] = useState(false);
   const [libraryWorkspaceMode, setLibraryWorkspaceMode] = useState<"ISSUE" | "SHELF">("ISSUE");
   const [selectedShelf, setSelectedShelf] = useState<string>("ALL");
+  const [activeAssignmentId, setActiveAssignmentId] = useState<string | null>(null);
+  const [submissionGrades, setSubmissionGrades] = useState<Record<string, string>>({});
+  const [assignmentActionMsg, setAssignmentActionMsg] = useState<string | null>(null);
   const [isAddBookOpen, setIsAddBookOpen] = useState(false);
   const [newBookTitle, setNewBookTitle] = useState("");
   const [newBookAuthor, setNewBookAuthor] = useState("");
@@ -1040,7 +1043,11 @@ export function AdvancedCampusModulesView() {
                     Submissions: <strong>{asg.totalSubmissions}</strong> received
                   </span>
                   <button
-                    onClick={() => alert(`Reviewing submissions for ${asg.title}`)}
+                    type="button"
+                    onClick={() => {
+                      setActiveAssignmentId(asg.id);
+                      setAssignmentActionMsg(null);
+                    }}
                     className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium border border-slate-700"
                   >
                     Review Dossiers
@@ -1049,6 +1056,82 @@ export function AdvancedCampusModulesView() {
               </div>
             ))}
           </div>
+
+          {activeAssignmentId && (() => {
+            const targetAsg = assignments.find((a) => a.id === activeAssignmentId);
+            if (!targetAsg) return null;
+            return (
+              <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
+                <div className="w-full max-w-2xl rounded-2xl border border-slate-800 bg-slate-900 text-slate-100 shadow-2xl overflow-hidden max-h-[88vh] flex flex-col">
+                  <div className="flex items-center justify-between border-b border-slate-800 p-5">
+                    <div>
+                      <span className="text-[11px] font-mono text-indigo-400">{targetAsg.subject}</span>
+                      <h3 className="text-sm font-bold text-white mt-0.5">{targetAsg.title}</h3>
+                      <p className="text-xs text-slate-400 mt-0.5">
+                        {targetAsg.targetClassOrCourse} • Max Marks: {targetAsg.maxMarks} • Due {targetAsg.dueDate}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setActiveAssignmentId(null)}
+                      className="text-slate-400 hover:text-white text-sm"
+                    >
+                      ✕
+                    </button>
+                  </div>
+
+                  <div className="p-5 overflow-y-auto space-y-3 text-xs">
+                    {assignmentActionMsg && (
+                      <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-emerald-300">
+                        {assignmentActionMsg}
+                      </div>
+                    )}
+                    {campusStudents.map((stu) => (
+                      <div
+                        key={stu.id}
+                        className="rounded-xl border border-slate-800 bg-slate-950/70 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                      >
+                        <div>
+                          <div className="font-bold text-white">{stu.fullName}</div>
+                          <div className="font-mono text-[11px] text-indigo-400">
+                            {stu.id} • {stu.rollNo} • {stu.currentProgramOrClass}
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <input
+                            type="number"
+                            min="0"
+                            max={targetAsg.maxMarks}
+                            value={submissionGrades[`${targetAsg.id}:${stu.id}`] ?? String(Math.round(targetAsg.maxMarks * 0.88))}
+                            onChange={(e) =>
+                              setSubmissionGrades((prev) => ({
+                                ...prev,
+                                [`${targetAsg.id}:${stu.id}`]: e.target.value,
+                              }))
+                            }
+                            aria-label={`Score for ${stu.fullName}`}
+                            className="w-20 rounded-lg border border-slate-800 bg-slate-900 px-2.5 py-1.5 font-mono text-white"
+                          />
+                          <span className="text-slate-400">/ {targetAsg.maxMarks}</span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setAssignmentActionMsg(
+                                `Saved grade ${submissionGrades[`${targetAsg.id}:${stu.id}`] ?? Math.round(targetAsg.maxMarks * 0.88)}/${targetAsg.maxMarks} for ${stu.fullName}.`
+                              )
+                            }
+                            className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold"
+                          >
+                            Approve
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
           {barcodeScannerTarget && (
             <StudentIdScanner
               formatMode="barcode"

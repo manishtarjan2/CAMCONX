@@ -44,6 +44,7 @@ export function AcademicManagementView({
   const [isUploadMarksModalOpen, setIsUploadMarksModalOpen] = useState(false);
   const [editingStudentCredId, setEditingStudentCredId] = useState<string | null>(null);
   const [studentPasswordDraft, setStudentPasswordDraft] = useState("CamStu@2026");
+  const [rosterActionNotice, setRosterActionNotice] = useState<string | null>(null);
 
   const isCollege = currentInstitution.type === "COLLEGE";
   const campusClasses = classes.filter((c) => c.institutionId === currentInstitution.id);
@@ -57,6 +58,54 @@ export function AcademicManagementView({
         s.id.toLowerCase().includes(searchQuery.toLowerCase()) ||
         s.currentProgramOrClass.toLowerCase().includes(searchQuery.toLowerCase()))
   );
+
+  const handleExportStudentsCsv = () => {
+    const csvEscape = (value: string | number) => {
+      const text = String(value ?? "");
+      return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+    };
+    const headers = [
+      "CAM_Student_ID",
+      "Full_Name",
+      "Class_Or_Program",
+      "Roll_No",
+      "Attendance_Percent",
+      "Grade_Or_CGPA",
+      "Fee_Status",
+      "Fee_Due_INR",
+      "Email",
+      "Phone",
+      "Guardian",
+    ];
+    const rows = institutionStudents.map((stu) =>
+      [
+        stu.id,
+        stu.fullName,
+        stu.currentProgramOrClass,
+        stu.rollNo,
+        stu.attendancePercentage,
+        stu.overallGradeOrCGPA,
+        stu.feeStatus,
+        stu.feeDueAmount,
+        stu.email,
+        stu.phone,
+        stu.parentName,
+      ]
+        .map(csvEscape)
+        .join(",")
+    );
+    const csvContent = [headers.join(","), ...rows].join("\r\n");
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    const slug = currentInstitution.name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+    link.download = `students-${slug}-${new Date().toISOString().slice(0, 10)}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+    setRosterActionNotice(`Exported ${institutionStudents.length} student record(s) to CSV.`);
+    setTimeout(() => setRosterActionNotice(null), 4000);
+  };
 
   return (
     <div className="space-y-6">
@@ -277,9 +326,8 @@ export function AcademicManagementView({
                 <UserPlus className="w-3.5 h-3.5" /> New Student Admission
               </button>
               <button
-                onClick={() => {
-                  alert(`Exporting complete institutional student roster for ${currentInstitution.name} (${institutionStudents.length} records) to CSV.`);
-                }}
+                type="button"
+                onClick={handleExportStudentsCsv}
                 className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium border border-slate-700 transition"
               >
                 Export CSV
@@ -289,6 +337,12 @@ export function AcademicManagementView({
               </div>
             </div>
           </div>
+
+          {rosterActionNotice && (
+            <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-2.5 text-xs text-emerald-300">
+              {rosterActionNotice}
+            </div>
+          )}
 
           {/* Student Records Table */}
           <div className="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden shadow-xl">
@@ -395,11 +449,14 @@ export function AcademicManagementView({
                               </button>
                             )}
                             <button
+                              type="button"
                               onClick={() => {
                                 if (onNavigateToPassport) {
                                   onNavigateToPassport(stu.id);
                                 } else {
-                                  alert(`Permanent Academic Passport: ${stu.id}\nStudent: ${stu.fullName}\nStatus: Cryptographically Verified\nGrade: ${stu.overallGradeOrCGPA}\nAttendance: ${stu.attendancePercentage}%`);
+                                  setRosterActionNotice(
+                                    `Academic Passport ${stu.id} (${stu.fullName}) · ${stu.overallGradeOrCGPA} · ${stu.attendancePercentage}% attendance.`
+                                  );
                                 }
                               }}
                               className="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium transition shadow"

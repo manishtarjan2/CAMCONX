@@ -43,6 +43,7 @@ export function CampusDashboardOverview({
   ) => void;
 }) {
   const { currentInstitution, institutions, selectInstitution, students, faculty, libraryBooks, borrowBook, activeStudentId } = usePlatform();
+  const [libraryActionMsg, setLibraryActionMsg] = useState<string | null>(null);
 
   const isCollege = currentInstitution.type === "COLLEGE";
   const campusStudents = students.filter((s) => s.currentInstitutionId === currentInstitution.id);
@@ -503,6 +504,19 @@ export function CampusDashboardOverview({
               </div>
             </div>
 
+            {libraryActionMsg && (
+              <div className="mb-4 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-2.5 text-xs text-emerald-300 flex items-center justify-between gap-2">
+                <span>{libraryActionMsg}</span>
+                <button
+                  type="button"
+                  onClick={() => setLibraryActionMsg(null)}
+                  className="text-slate-400 hover:text-white"
+                >
+                  ✕
+                </button>
+              </div>
+            )}
+
             {/* Clean Modern Book Cards */}
             <div className="space-y-3">
               {libraryBooks.map((book) => (
@@ -541,12 +555,17 @@ export function CampusDashboardOverview({
                       </div>
                     </div>
                     <button
+                      type="button"
                       onClick={() => {
                         const loan = borrowBook(book.id, activeStudentId);
-                        if (!loan) return;
-                        alert(
-                          `Issued "${book.title}" to the selected student.\n\nDue date: ${loan.dueDate}\nShelf location: ${book.shelfLocation}`
+                        if (!loan) {
+                          setLibraryActionMsg(`Unable to issue "${book.title}". Check copy availability.`);
+                          return;
+                        }
+                        setLibraryActionMsg(
+                          `Issued "${book.title}" (Due ${loan.dueDate} • Shelf: ${book.shelfLocation}).`
                         );
+                        setTimeout(() => setLibraryActionMsg(null), 4000);
                       }}
                       disabled={book.availableCopies === 0}
                       className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition shadow flex items-center gap-1.5 ${
