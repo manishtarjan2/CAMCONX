@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Camera, Search } from "lucide-react";
+import { Barcode, Search } from "lucide-react";
 import type { FeeTransaction, LibraryBook, LibraryLoan, StudentRecord } from "@/types/campus";
 import { calculateLibraryFine } from "@/lib/library";
 import { StudentIdScanner } from "@/components/student-id-scanner";
@@ -70,32 +70,37 @@ export function StudentLibraryLookup({
         Search student by name, ID, or roll number
       </label>
       <div className="flex flex-col sm:flex-row gap-2">
-        <input
-          id="student-library-search"
-          value={query}
-          onChange={(event) => {
-            setQuery(event.target.value);
-            setError(null);
-          }}
-          onKeyDown={(event) => {
-            if (event.key === "Enter") findStudent();
-          }}
-          placeholder="e.g. Aarav Sharma or CAM-STU-00045821"
-          className="min-w-0 flex-1 px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 text-white text-xs"
-        />
+        <div className="relative min-w-0 flex-1">
+          <input
+            id="student-library-search"
+            value={query}
+            onChange={(event) => {
+              setQuery(event.target.value);
+              setError(null);
+            }}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") findStudent();
+            }}
+            placeholder="e.g. Aarav Sharma or CAM-STU-00045821"
+            className="w-full pl-3 pr-12 py-2 rounded-lg bg-slate-950 border border-slate-800 text-white text-xs font-mono"
+          />
+          <button
+            type="button"
+            onClick={() => setScannerOpen(true)}
+            title="Scan Student ID Barcode / QR"
+            aria-label="Scan Student ID Barcode"
+            className="absolute right-1.5 top-1/2 -translate-y-1/2 px-2 py-1 rounded-md bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-400 border border-emerald-500/30 transition flex items-center gap-1 text-[11px]"
+          >
+            <span aria-hidden="true">📷</span>
+            <Barcode className="h-3.5 w-3.5" />
+          </button>
+        </div>
         <button
           type="button"
           onClick={findStudent}
-          className="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold flex items-center justify-center gap-1.5"
+          className="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold flex items-center justify-center gap-1.5 shrink-0"
         >
           <Search className="h-3.5 w-3.5" /> Find Student
-        </button>
-        <button
-          type="button"
-          onClick={() => setScannerOpen(true)}
-          className="px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center justify-center gap-1.5"
-        >
-          <Camera className="h-4 w-4" /> Scan Student ID
         </button>
       </div>
       {showResults && matches.length > 0 && (
@@ -149,15 +154,78 @@ export function StudentLibraryRecord({
   const formatDate = (date: string) =>
     new Date(`${date.slice(0, 10)}T00:00:00`).toLocaleDateString();
 
+  const activeLoansCount = sortedLoans.filter((loan) => !loan.returnedAt).length;
+  const returnedLoansCount = sortedLoans.length - activeLoansCount;
+  const fineSummary = sortedLoans.reduce(
+    (acc, loan) => {
+      const fine = calculateLibraryFine(loan);
+      const paid = fees
+        .filter((fee) => fee.libraryLoanId === loan.id && fee.status === "PAID")
+        .reduce((total, fee) => total + fee.amount, 0);
+      acc.totalFine += fine;
+      acc.paidFine += Math.min(fine, paid);
+      acc.dueFine += Math.max(0, fine - paid);
+      return acc;
+    },
+    { totalFine: 0, paidFine: 0, dueFine: 0 }
+  );
+
   return (
-    <section className="space-y-4 rounded-2xl border border-slate-800 bg-slate-900 p-5">
-      <div>
-        <h2 className="text-sm font-bold text-white">
-          {hideProfileDetails ? "Issued Books & Loan History" : "Student Profile & Book Issue History"}
-        </h2>
-        <p className="mt-1 text-xs text-slate-400">
-          All book loans recorded for {student.fullName} ({student.id}).
-        </p>
+    <section className="space-y-3 rounded-2xl border border-slate-800 bg-slate-900 p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 className="text-sm font-bold text-white">
+            {hideProfileDetails ? "Books on Loan & Late Charges" : "Student Profile, Loans & Late Charges"}
+          </h2>
+          <p className="mt-0.5 text-[11px] text-slate-400">
+            {student.fullName} ({student.id}) • ₹5/day overdue rate (cap ₹150)
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-mono">
+          <span className="px-2 py-0.5 rounded-md bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 font-semibold">
+            {activeLoansCount} On Loan
+          </span>
+          <span className="px-2 py-0.5 rounded-md bg-slate-950 border border-slate-800 text-slate-300">
+            {returnedLoansCount} Returned
+          </span>
+          <span
+            className={`px-2 py-0.5 rounded-md border font-semibold ${
+              fineSummary.dueFine > 0
+                ? "bg-rose-500/10 border-rose-500/30 text-rose-400"
+                : "bg-emerald-500/10 border-emerald-500/20 text-emerald-400"
+            }`}
+          >
+            Charges Due: ₹{fineSummary.dueFine.toLocaleString("en-IN")}
+          </span>
+        </div>
+      </div>
+
+      {/* Compact Books Loan & Charges Summary Strip */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+        <div className="rounded-lg border border-slate-800 bg-slate-950/70 px-3 py-2">
+          <div className="text-[10px] text-slate-400">Books on Loan</div>
+          <div className="font-bold text-white font-mono mt-0.5">{activeLoansCount} Active</div>
+        </div>
+        <div className="rounded-lg border border-slate-800 bg-slate-950/70 px-3 py-2">
+          <div className="text-[10px] text-slate-400">Total Issues</div>
+          <div className="font-bold text-slate-200 font-mono mt-0.5">{sortedLoans.length} Records</div>
+        </div>
+        <div className="rounded-lg border border-slate-800 bg-slate-950/70 px-3 py-2">
+          <div className="text-[10px] text-slate-400">Late Charges Due</div>
+          <div
+            className={`font-bold font-mono mt-0.5 ${
+              fineSummary.dueFine > 0 ? "text-rose-400" : "text-emerald-400"
+            }`}
+          >
+            ₹{fineSummary.dueFine.toLocaleString("en-IN")}
+          </div>
+        </div>
+        <div className="rounded-lg border border-slate-800 bg-slate-950/70 px-3 py-2">
+          <div className="text-[10px] text-slate-400">Charges Paid</div>
+          <div className="font-bold text-emerald-400 font-mono mt-0.5">
+            ₹{fineSummary.paidFine.toLocaleString("en-IN")}
+          </div>
+        </div>
       </div>
 
       {!hideProfileDetails && (

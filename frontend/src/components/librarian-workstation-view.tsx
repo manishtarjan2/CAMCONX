@@ -258,53 +258,47 @@ export function LibrarianWorkstationView() {
   };
 
   return (
-    <div className="space-y-6 animate-fadeIn">
-      {/* Top Librarian Header */}
+    <div className="space-y-3.5 animate-fadeIn">
+      {/* Compact Librarian Header */}
       <div className="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden shadow-sm">
         <div className="h-1 w-full bg-gradient-to-r from-emerald-500 via-teal-500 to-indigo-500" />
-        <div className="p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div>
-            <div className="flex flex-wrap items-center gap-2 mb-2">
-              <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 text-xs font-mono font-medium flex items-center gap-1.5">
-                <BookOpen className="w-3.5 h-3.5" /> 📚 LIBRARIAN INCHARGE WORKSTATION
+        <div className="px-4 py-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2 mb-1">
+              <span className="px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 text-[10px] font-mono font-semibold flex items-center gap-1">
+                <BookOpen className="w-3 h-3" /> 📚 LIBRARIAN WORKSTATION
               </span>
-              <span className="text-xs px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-300 font-mono">
+              <span className="text-[11px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 font-mono truncate">
                 {currentInstitution.name}
               </span>
             </div>
-            <h1 className="text-2xl font-extrabold text-white tracking-tight">
-              📚 Campus Library & Circulation Console
+            <h1 className="text-lg sm:text-xl font-extrabold text-white tracking-tight leading-snug">
+              📚 Campus Library &amp; Circulation Console
             </h1>
-            <p className="text-xs md:text-sm text-slate-400 mt-1">
-              Look up students by ID or QR, issue & return books, manage catalog stock, and track overdue fines.
-            </p>
           </div>
 
-          <div className="flex flex-col sm:flex-row sm:items-end gap-3 shrink-0">
-            <div className="space-y-1">
-              <label htmlFor="library-campus-select" className="text-[11px] font-semibold text-slate-400 block">
-                🏫 Library Campus
-              </label>
-              <select
-                id="library-campus-select"
-                value={currentInstitution.id}
-                onChange={(event) => handleCampusChange(event.target.value)}
-                className="w-full sm:max-w-xs px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-white text-xs"
-              >
-                {institutions
-                  .filter((institution) => institution.status === "ACTIVE")
-                  .map((institution) => (
-                    <option key={institution.id} value={institution.id}>
-                      {institution.displayName} ({institution.type})
-                    </option>
-                  ))}
-              </select>
-            </div>
-            <button
-              onClick={() => setIsAddBookModalOpen(true)}
-              className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs shadow flex items-center gap-1.5 transition shrink-0"
+          <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0">
+            <select
+              id="library-campus-select"
+              aria-label="Library Campus"
+              value={currentInstitution.id}
+              onChange={(event) => handleCampusChange(event.target.value)}
+              className="w-full sm:w-64 px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-white text-xs truncate"
             >
-              <Plus className="w-4 h-4" /> Add Book
+              {institutions
+                .filter((institution) => institution.status === "ACTIVE")
+                .map((institution) => (
+                  <option key={institution.id} value={institution.id}>
+                    {institution.displayName} ({institution.type})
+                  </option>
+                ))}
+            </select>
+            <button
+              type="button"
+              onClick={() => setIsAddBookModalOpen(true)}
+              className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs shadow flex items-center gap-1.5 transition shrink-0"
+            >
+              <Plus className="w-3.5 h-3.5" /> Add Book
             </button>
           </div>
         </div>
@@ -314,7 +308,7 @@ export function LibrarianWorkstationView() {
       {actionNotice && (
         <div
           role={actionNotice.tone === "error" ? "alert" : "status"}
-          className={`p-3 rounded-xl text-xs flex items-center justify-between animate-fadeIn ${
+          className={`px-3.5 py-2.5 rounded-xl text-xs flex items-center justify-between animate-fadeIn ${
             actionNotice.tone === "error"
               ? "bg-rose-500/10 border border-rose-500/30 text-rose-300"
               : "bg-emerald-500/10 border border-emerald-500/30 text-emerald-300"
@@ -322,9 +316,9 @@ export function LibrarianWorkstationView() {
         >
           <div className="flex items-center gap-2">
             {actionNotice.tone === "error" ? (
-              <AlertCircle className="w-4 h-4 text-rose-400" />
+              <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
             ) : (
-              <CheckCircle className="w-4 h-4 text-emerald-400" />
+              <CheckCircle className="w-4 h-4 text-emerald-400 shrink-0" />
             )}
             <span>{actionNotice.message}</span>
           </div>
@@ -337,128 +331,127 @@ export function LibrarianWorkstationView() {
         </div>
       )}
 
-      {/* Telemetry Stat Cards for Library Only */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      {/* Compact Telemetry Stat Strip */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
         <button
           type="button"
           onClick={() => setWorkspaceView("SHELF")}
-          className="text-left bg-slate-900 border border-slate-800 hover:border-emerald-500/40 p-5 rounded-2xl relative shadow-sm transition"
+          className="text-left bg-slate-900 border border-slate-800 hover:border-emerald-500/40 px-3.5 py-2.5 rounded-xl shadow-sm transition flex items-center justify-between gap-2"
         >
-          <div className="flex items-center justify-between text-slate-400 text-xs font-medium mb-2">
-            <span>Total Catalog Titles</span>
-            <div className="p-2 rounded-xl bg-emerald-500/10 text-emerald-400">
-              <BookOpen className="w-4 h-4" />
+          <div>
+            <div className="text-[11px] text-slate-400 font-medium">Catalog Titles</div>
+            <div className="text-lg font-bold text-white leading-tight mt-0.5">
+              {libraryBooks.length} Titles
+            </div>
+            <div className="text-[10px] text-slate-400 font-mono">
+              {categories.length - 1} categories
             </div>
           </div>
-          <div className="text-2xl font-bold text-white tracking-tight">
-            {libraryBooks.length} Titles
-          </div>
-          <div className="text-[11px] text-slate-400 mt-1 font-mono">
-            {categories.length - 1} Subject Categories • View Shelf →
+          <div className="p-2 rounded-lg bg-emerald-500/10 text-emerald-400 shrink-0">
+            <BookOpen className="w-4 h-4" />
           </div>
         </button>
 
         <button
           type="button"
           onClick={() => setWorkspaceView("SHELF")}
-          className="text-left bg-slate-900 border border-slate-800 hover:border-sky-500/40 p-5 rounded-2xl relative shadow-sm transition"
+          className="text-left bg-slate-900 border border-slate-800 hover:border-sky-500/40 px-3.5 py-2.5 rounded-xl shadow-sm transition flex items-center justify-between gap-2"
         >
-          <div className="flex items-center justify-between text-slate-400 text-xs font-medium mb-2">
-            <span>Total Volume Stock</span>
-            <div className="p-2 rounded-xl bg-sky-500/10 text-sky-400">
-              <Layers className="w-4 h-4" />
+          <div>
+            <div className="text-[11px] text-slate-400 font-medium">Volume Stock</div>
+            <div className="text-lg font-bold text-white leading-tight mt-0.5 font-mono">
+              {totalCopies} Copies
+            </div>
+            <div className="text-[10px] text-sky-400">
+              {shelfLocations.length - 1} shelf bays
             </div>
           </div>
-          <div className="text-2xl font-bold text-white tracking-tight font-mono">
-            {totalCopies} Copies
-          </div>
-          <div className="text-[11px] text-sky-400 mt-1">
-            {shelfLocations.length - 1} physical shelf bays
+          <div className="p-2 rounded-lg bg-sky-500/10 text-sky-400 shrink-0">
+            <Layers className="w-4 h-4" />
           </div>
         </button>
 
         <button
           type="button"
           onClick={() => setWorkspaceView("ISSUE")}
-          className="text-left bg-slate-900 border border-slate-800 hover:border-amber-500/40 p-5 rounded-2xl relative shadow-sm transition"
+          className="text-left bg-slate-900 border border-slate-800 hover:border-amber-500/40 px-3.5 py-2.5 rounded-xl shadow-sm transition flex items-center justify-between gap-2"
         >
-          <div className="flex items-center justify-between text-slate-400 text-xs font-medium mb-2">
-            <span>Currently Issued to Students</span>
-            <div className="p-2 rounded-xl bg-amber-500/10 text-amber-400">
-              <Clock className="w-4 h-4" />
+          <div>
+            <div className="text-[11px] text-slate-400 font-medium">Issued Loans</div>
+            <div className="text-lg font-bold text-amber-400 leading-tight mt-0.5 font-mono">
+              {totalIssued} Issued
+            </div>
+            <div className="text-[10px] text-slate-400">
+              {overdueLoans.length > 0 ? `${overdueLoans.length} overdue` : "14-day cycle"}
             </div>
           </div>
-          <div className="text-2xl font-bold text-amber-400 tracking-tight font-mono">
-            {totalIssued} Issued
-          </div>
-          <div className="text-[11px] text-slate-400 mt-1">
-            {overdueLoans.length > 0
-              ? `${overdueLoans.length} overdue • Open Issue Desk →`
-              : "Active 14-day circulation • Open Issue Desk →"}
+          <div className="p-2 rounded-lg bg-amber-500/10 text-amber-400 shrink-0">
+            <Clock className="w-4 h-4" />
           </div>
         </button>
 
         <button
           type="button"
           onClick={() => setWorkspaceView("ISSUE")}
-          className="text-left bg-slate-900 border border-slate-800 hover:border-indigo-500/40 p-5 rounded-2xl relative shadow-sm transition"
+          className="text-left bg-slate-900 border border-slate-800 hover:border-indigo-500/40 px-3.5 py-2.5 rounded-xl shadow-sm transition flex items-center justify-between gap-2"
         >
-          <div className="flex items-center justify-between text-slate-400 text-xs font-medium mb-2">
-            <span>Available on Shelves</span>
-            <div className="p-2 rounded-xl bg-indigo-500/10 text-indigo-400">
-              <Bookmark className="w-4 h-4" />
+          <div>
+            <div className="text-[11px] text-slate-400 font-medium">On Shelves</div>
+            <div className="text-lg font-bold text-emerald-400 leading-tight mt-0.5 font-mono">
+              {totalAvailable} Ready
+            </div>
+            <div className="text-[10px] text-emerald-400">
+              {Math.round((totalAvailable / (totalCopies || 1)) * 100)}% available
             </div>
           </div>
-          <div className="text-2xl font-bold text-emerald-400 tracking-tight font-mono">
-            {totalAvailable} Ready
-          </div>
-          <div className="text-[11px] text-emerald-400 mt-1">
-            {Math.round((totalAvailable / (totalCopies || 1)) * 100)}% Available • Go to Issue Desk →
+          <div className="p-2 rounded-lg bg-indigo-500/10 text-indigo-400 shrink-0">
+            <Bookmark className="w-4 h-4" />
           </div>
         </button>
       </div>
 
-      {/* Divided Mode Tabs: Issue Desk || Shelf & Catalog */}
-      <div className="bg-slate-900 border border-slate-800 p-2 rounded-2xl flex flex-wrap items-center gap-2 shadow-sm">
-        <button
-          type="button"
-          onClick={() => setWorkspaceView("ISSUE")}
-          className={`flex-1 min-w-[160px] px-4 py-2.5 rounded-xl text-xs font-semibold flex items-center justify-center gap-2 transition ${
-            workspaceView === "ISSUE"
-              ? "bg-emerald-600 text-white shadow"
-              : "text-slate-400 hover:text-white hover:bg-slate-800/60"
-          }`}
-        >
-          <BookOpen className="w-4 h-4" />
-          📖 Issue Desk
-          {selectedStudent && (
-            <span className="px-1.5 py-0.5 rounded-md bg-black/20 text-[10px] font-mono">
-              {selectedStudent.fullName.split(" ")[0]}
-            </span>
-          )}
-        </button>
+      {/* Compact Divided Switch: Issue Desk || Shelf & Catalog */}
+      <div className="flex items-center justify-between flex-wrap gap-2">
+        <div className="inline-flex items-center bg-slate-900 border border-slate-800 p-1 rounded-xl gap-1 shadow-sm">
+          <button
+            type="button"
+            onClick={() => setWorkspaceView("ISSUE")}
+            className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition ${
+              workspaceView === "ISSUE"
+                ? "bg-emerald-600 text-white shadow"
+                : "text-slate-400 hover:text-white hover:bg-slate-800/60"
+            }`}
+          >
+            <span>📖 Issue Desk</span>
+            {selectedStudent && (
+              <span className="px-1.5 py-0.5 rounded bg-black/20 text-[10px] font-mono">
+                {selectedStudent.fullName.split(" ")[0]}
+              </span>
+            )}
+          </button>
 
-        <div className="hidden sm:block h-7 w-px bg-slate-800" aria-hidden="true" />
+          <div className="h-5 w-px bg-slate-800" aria-hidden="true" />
 
-        <button
-          type="button"
-          onClick={() => setWorkspaceView("SHELF")}
-          className={`flex-1 min-w-[160px] px-4 py-2.5 rounded-xl text-xs font-semibold flex items-center justify-center gap-2 transition ${
-            workspaceView === "SHELF"
-              ? "bg-emerald-600 text-white shadow"
-              : "text-slate-400 hover:text-white hover:bg-slate-800/60"
-          }`}
-        >
-          <Layers className="w-4 h-4" />
-          🗄️ Shelf &amp; Catalog ({libraryBooks.length})
-        </button>
+          <button
+            type="button"
+            onClick={() => setWorkspaceView("SHELF")}
+            className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition ${
+              workspaceView === "SHELF"
+                ? "bg-emerald-600 text-white shadow"
+                : "text-slate-400 hover:text-white hover:bg-slate-800/60"
+            }`}
+          >
+            <span>🗄️ Shelf &amp; Catalog ({libraryBooks.length})</span>
+          </button>
+        </div>
       </div>
 
       {workspaceView === "ISSUE" && (
-        <div className="space-y-4">
-          <div className="bg-slate-900 border border-slate-800 p-4 rounded-2xl space-y-4">
-            <div className="flex flex-col lg:flex-row lg:items-end gap-3">
-              <div className="flex-1 space-y-2">
+        <div className="space-y-3">
+          {/* Student Search & Quick Issue Section */}
+          <div className="bg-slate-900 border border-slate-800 p-3.5 rounded-2xl space-y-3">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-2.5 items-end">
+              <div className="lg:col-span-8">
                 <StudentLibraryLookup
                   key={`${currentInstitution.id}-${selectedStudent?.id || ""}`}
                   students={campusStudents}
@@ -466,9 +459,9 @@ export function LibrarianWorkstationView() {
                   onSelectStudent={(student) => setIssueStudentCamId(student.id)}
                 />
               </div>
-              <div className="space-y-2 lg:w-72">
+              <div className="lg:col-span-4 space-y-1.5">
                 <label htmlFor="library-issue-student" className="text-xs font-semibold text-slate-300 block">
-                  Or select a campus student
+                  Quick Select Student
                 </label>
                 <select
                   id="library-issue-student"
@@ -476,7 +469,7 @@ export function LibrarianWorkstationView() {
                   onChange={(event) => {
                     setIssueStudentCamId(event.target.value);
                   }}
-                  className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 text-white text-xs"
+                  className="w-full px-2.5 py-2 rounded-lg bg-slate-950 border border-slate-800 text-white text-xs"
                 >
                   <option value="">Select a student</option>
                   {campusStudents.map((student) => (
@@ -489,11 +482,11 @@ export function LibrarianWorkstationView() {
             </div>
 
             {selectedStudent && (
-              <div className="rounded-xl border border-emerald-500/20 bg-slate-950/70 p-3.5 text-xs space-y-3">
-                {/* Single Clean Selected Borrower Summary Bar */}
-                <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-                  <div className="flex flex-wrap items-center gap-3 min-w-0">
-                    <div className="w-9 h-9 rounded-full bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-xs font-bold text-emerald-400 shrink-0">
+              <div className="rounded-xl border border-emerald-500/20 bg-slate-950/70 p-3 text-xs space-y-2.5">
+                {/* Compact Selected Borrower Bar */}
+                <div className="flex flex-wrap items-center justify-between gap-2.5">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="w-8 h-8 rounded-full bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-[11px] font-bold text-emerald-400 shrink-0">
                       {selectedStudent.fullName
                         .split(" ")
                         .map((part) => part[0])
@@ -502,28 +495,28 @@ export function LibrarianWorkstationView() {
                         .toUpperCase()}
                     </div>
                     <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-sm font-bold text-white">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="text-sm font-bold text-white truncate">
                           {selectedStudent.fullName}
                         </span>
-                        <span className="px-2 py-0.5 rounded-md bg-emerald-500/10 border border-emerald-500/20 font-mono text-[11px] text-emerald-400">
+                        <span className="px-1.5 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/20 font-mono text-[10px] text-emerald-400">
                           {selectedStudent.id}
                         </span>
-                        <span className="text-[11px] text-slate-400 font-mono">
+                        <span className="text-[10px] text-slate-400 font-mono">
                           Roll: {selectedStudent.rollNo}
                         </span>
                       </div>
-                      <div className="text-[11px] text-slate-400 mt-0.5">
-                        {selectedStudent.currentProgramOrClass} • Enrollment:{" "}
+                      <div className="text-[11px] text-slate-400">
+                        {selectedStudent.currentProgramOrClass} •{" "}
                         <strong className="text-slate-200">{selectedStudent.enrollmentStatus}</strong>{" "}
                         • Fee: <strong className="text-slate-200">{selectedStudent.feeStatus}</strong>
                       </div>
                     </div>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <div className="flex flex-wrap items-center gap-1.5 shrink-0">
                     <span
-                      className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border ${
+                      className={`px-2 py-0.5 rounded-md text-[10px] font-semibold border ${
                         selectedStudentActiveLoans.length > 0
                           ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/20"
                           : "bg-slate-900 text-slate-400 border-slate-800"
@@ -532,22 +525,22 @@ export function LibrarianWorkstationView() {
                       📖 {selectedStudentActiveLoans.length} Issued
                     </span>
                     {selectedStudentFineDue > 0 && (
-                      <span className="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-rose-500/10 text-rose-400 border border-rose-500/20">
-                        Fine: ₹{selectedStudentFineDue.toLocaleString("en-IN")}
+                      <span className="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-rose-500/10 text-rose-400 border border-rose-500/20">
+                        Charges: ₹{selectedStudentFineDue.toLocaleString("en-IN")}
                       </span>
                     )}
                     <button
                       type="button"
                       onClick={() => setShowFullBorrowerProfile((prev) => !prev)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-800 text-[11px] font-semibold text-slate-300 hover:text-white"
+                      className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-900 border border-slate-800 text-[11px] font-semibold text-slate-300 hover:text-white"
                     >
                       {showFullBorrowerProfile ? (
                         <>
-                          <ChevronUp className="w-3.5 h-3.5" /> Hide Full Profile
+                          <ChevronUp className="w-3 h-3" /> Hide Profile
                         </>
                       ) : (
                         <>
-                          <ChevronDown className="w-3.5 h-3.5" /> Full Student Details
+                          <ChevronDown className="w-3 h-3" /> Full Details
                         </>
                       )}
                     </button>
@@ -555,8 +548,8 @@ export function LibrarianWorkstationView() {
                 </div>
 
                 {/* Quick Book Issue Bar */}
-                <div className="flex flex-col sm:flex-row sm:items-end gap-2 border-t border-slate-800 pt-3">
-                  <div className="flex-1 space-y-1">
+                <div className="flex flex-col sm:flex-row sm:items-end gap-2 border-t border-slate-800 pt-2.5">
+                  <div className="flex-1 space-y-1 min-w-0">
                     <label htmlFor="student-issue-book" className="text-[11px] font-semibold text-slate-400 block">
                       Quick issue a book to {selectedStudent.fullName}
                     </label>
@@ -565,43 +558,46 @@ export function LibrarianWorkstationView() {
                       value={effectiveSelectedBookId}
                       onChange={(event) => setSelectedBookForIssue(event.target.value)}
                       disabled={availableBooks.length === 0}
-                      className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-800 text-white"
+                      className="w-full px-2.5 py-2 rounded-lg bg-slate-900 border border-slate-800 text-white"
                     >
                       {libraryBooks.length === 0 || availableBooks.length === 0 ? (
                         <option value="">No books available</option>
                       ) : (
                         libraryBooks.map((book) => (
                           <option key={book.id} value={book.id} disabled={book.availableCopies === 0}>
-                            {book.title} • [{getBookBarcode(book)}] ({book.availableCopies} available)
+                            {book.title} • [{getBookBarcode(book)}] ({book.availableCopies} avail)
                           </option>
                         ))
                       )}
                     </select>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setBarcodeScannerTarget("SEARCH")}
-                    className="px-3 py-2 rounded-lg bg-slate-900 border border-slate-800 hover:text-white text-slate-300 text-xs font-semibold flex items-center justify-center gap-1.5 shrink-0"
-                  >
-                    <Camera className="w-3.5 h-3.5 text-emerald-400" /> Scan Barcode
-                  </button>
-                  <button
-                    type="button"
-                    disabled={!selectedStudent || !selectedBook || selectedBook.availableCopies === 0}
-                    onClick={() => {
-                      if (selectedBook && selectedBook.availableCopies > 0) {
-                        handleIssueBook(selectedBook.id, selectedBook.title);
-                      }
-                    }}
-                    className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white text-xs font-semibold shadow shrink-0"
-                  >
-                    📖 Issue Book to Student
-                  </button>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setBarcodeScannerTarget("SEARCH")}
+                      className="px-2.5 py-2 rounded-lg bg-slate-900 border border-slate-800 hover:text-white text-slate-300 text-xs font-semibold flex items-center gap-1.5 shrink-0"
+                    >
+                      <Camera className="w-3.5 h-3.5 text-emerald-400" /> Scan
+                    </button>
+                    <button
+                      type="button"
+                      disabled={!selectedStudent || !selectedBook || selectedBook.availableCopies === 0}
+                      onClick={() => {
+                        if (selectedBook && selectedBook.availableCopies > 0) {
+                          handleIssueBook(selectedBook.id, selectedBook.title);
+                        }
+                      }}
+                      className="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white text-xs font-semibold shadow shrink-0"
+                    >
+                      📖 Issue Book
+                    </button>
+                  </div>
                 </div>
               </div>
             )}
           </div>
 
+          {/* Books on Loan & Late Charges Directly Below Search Section */}
           {selectedStudent && (
             <StudentLibraryRecord
               student={selectedStudent}

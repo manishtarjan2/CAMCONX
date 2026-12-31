@@ -453,98 +453,99 @@ export function AdvancedCampusModulesView() {
             </div>
           )}
           {!isStudentAccount && canManageLibrary && (
-            <div className="space-y-4">
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <div className="space-y-3">
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
                 <button
                   type="button"
                   onClick={() => setLibraryWorkspaceMode("SHELF")}
-                  className="text-left rounded-xl border border-slate-800 hover:border-indigo-500/40 bg-slate-900 p-3.5 text-xs transition"
+                  className="text-left rounded-xl border border-slate-800 hover:border-indigo-500/40 bg-slate-900 px-3.5 py-2.5 text-xs transition"
                 >
                   <div className="text-[11px] text-slate-400">📚 Catalog Inventory</div>
-                  <div className="text-xl font-black text-white mt-0.5">
+                  <div className="text-lg font-black text-white mt-0.5">
                     {libraryBooks.length} Titles
                   </div>
-                  <div className="text-[10px] text-slate-400 mt-0.5">
-                    {totalCatalogCopies} total physical copies • Shelf →
+                  <div className="text-[10px] text-slate-400">
+                    {totalCatalogCopies} physical copies
                   </div>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => setLibraryWorkspaceMode("ISSUE")}
-                  className="text-left rounded-xl border border-slate-800 hover:border-emerald-500/40 bg-slate-900 p-3.5 text-xs transition"
+                  className="text-left rounded-xl border border-slate-800 hover:border-emerald-500/40 bg-slate-900 px-3.5 py-2.5 text-xs transition"
                 >
                   <div className="text-[11px] text-slate-400">✅ Ready to Issue</div>
-                  <div className="text-xl font-black text-emerald-400 mt-0.5">
+                  <div className="text-lg font-black text-emerald-400 mt-0.5">
                     {totalAvailableCopies} Copies
                   </div>
-                  <div className="text-[10px] text-slate-400 mt-0.5">
-                    Available across {bookCategories.length} categories
+                  <div className="text-[10px] text-slate-400">
+                    {bookCategories.length} categories
                   </div>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => setLibraryWorkspaceMode("ISSUE")}
-                  className="text-left rounded-xl border border-slate-800 hover:border-indigo-500/40 bg-slate-900 p-3.5 text-xs transition"
+                  className="text-left rounded-xl border border-slate-800 hover:border-indigo-500/40 bg-slate-900 px-3.5 py-2.5 text-xs transition"
                 >
                   <div className="text-[11px] text-slate-400">📖 Active Campus Loans</div>
-                  <div className="text-xl font-black text-indigo-400 mt-0.5">
+                  <div className="text-lg font-black text-indigo-400 mt-0.5">
                     {campusActiveLoans.length} Issued
                   </div>
-                  <div className="text-[10px] text-indigo-400 mt-0.5">
-                    Open Issue &amp; Return Desk →
+                  <div className="text-[10px] text-indigo-400">
+                    Issue &amp; Return Desk →
                   </div>
                 </button>
 
-                <div className="rounded-xl border border-slate-800 bg-slate-900 p-3.5 text-xs">
+                <div className="rounded-xl border border-slate-800 bg-slate-900 px-3.5 py-2.5 text-xs">
                   <div className="text-[11px] text-slate-400">⚠️ Overdue &amp; Fines</div>
                   <div
-                    className={`text-xl font-black mt-0.5 ${
+                    className={`text-lg font-black mt-0.5 ${
                       campusOutstandingFines > 0 ? "text-rose-400" : "text-emerald-400"
                     }`}
                   >
                     {campusOverdueLoans.length} Overdue
                   </div>
-                  <div className="text-[10px] text-slate-400 mt-0.5">
-                    ₹{campusOutstandingFines.toLocaleString("en-IN")} unpaid late fines
+                  <div className="text-[10px] text-slate-400">
+                    ₹{campusOutstandingFines.toLocaleString("en-IN")} unpaid fines
                   </div>
                 </div>
               </div>
 
-              {/* Divided Tabs: Issue Desk || Shelf & Catalog */}
-              <div className="bg-slate-900 border border-slate-800 p-2 rounded-2xl flex flex-wrap items-center gap-2 shadow-sm">
-                <button
-                  type="button"
-                  onClick={() => setLibraryWorkspaceMode("ISSUE")}
-                  className={`flex-1 min-w-[160px] px-4 py-2.5 rounded-xl text-xs font-semibold flex items-center justify-center gap-2 transition ${
-                    libraryWorkspaceMode === "ISSUE"
-                      ? "bg-indigo-600 text-white shadow"
-                      : "text-slate-400 hover:text-white hover:bg-slate-800/60"
-                  }`}
-                >
-                  <BookOpen className="w-4 h-4" />
-                  📖 Issue Desk
-                  {selectedBorrower && (
-                    <span className="px-1.5 py-0.5 rounded-md bg-black/20 text-[10px] font-mono">
-                      {selectedBorrower.fullName.split(" ")[0]}
-                    </span>
-                  )}
-                </button>
+              {/* Compact Divided Switch: Issue Desk || Shelf & Catalog */}
+              <div className="flex items-center justify-between flex-wrap gap-2">
+                <div className="inline-flex items-center bg-slate-900 border border-slate-800 p-1 rounded-xl gap-1 shadow-sm">
+                  <button
+                    type="button"
+                    onClick={() => setLibraryWorkspaceMode("ISSUE")}
+                    className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition ${
+                      libraryWorkspaceMode === "ISSUE"
+                        ? "bg-indigo-600 text-white shadow"
+                        : "text-slate-400 hover:text-white hover:bg-slate-800/60"
+                    }`}
+                  >
+                    <span>📖 Issue Desk</span>
+                    {selectedBorrower && (
+                      <span className="px-1.5 py-0.5 rounded bg-black/20 text-[10px] font-mono">
+                        {selectedBorrower.fullName.split(" ")[0]}
+                      </span>
+                    )}
+                  </button>
 
-                <div className="hidden sm:block h-7 w-px bg-slate-800" aria-hidden="true" />
+                  <div className="h-5 w-px bg-slate-800" aria-hidden="true" />
 
-                <button
-                  type="button"
-                  onClick={() => setLibraryWorkspaceMode("SHELF")}
-                  className={`flex-1 min-w-[160px] px-4 py-2.5 rounded-xl text-xs font-semibold flex items-center justify-center gap-2 transition ${
-                    libraryWorkspaceMode === "SHELF"
-                      ? "bg-indigo-600 text-white shadow"
-                      : "text-slate-400 hover:text-white hover:bg-slate-800/60"
-                  }`}
-                >
-                  🗄️ Shelf &amp; Catalog ({libraryBooks.length})
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => setLibraryWorkspaceMode("SHELF")}
+                    className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition ${
+                      libraryWorkspaceMode === "SHELF"
+                        ? "bg-indigo-600 text-white shadow"
+                        : "text-slate-400 hover:text-white hover:bg-slate-800/60"
+                    }`}
+                  >
+                    <span>🗄️ Shelf &amp; Catalog ({libraryBooks.length})</span>
+                  </button>
+                </div>
               </div>
             </div>
           )}
@@ -561,19 +562,18 @@ export function AdvancedCampusModulesView() {
             </div>
           )}
           {canManageLibrary && !isStudentAccount && libraryWorkspaceMode === "ISSUE" && (
-            <div className="space-y-3 rounded-2xl border border-slate-800 bg-slate-900 p-4">
-              <StudentLibraryLookup
-                key={`${currentInstitution.id}-${selectedBorrower?.id || ""}`}
-                students={campusStudents}
-                selectedStudentId={selectedBorrower?.id || ""}
-                onSelectStudent={(student) => setSelectedBorrowerId(student.id)}
-              />
-              {selectedBorrower ? (
-                <div className="space-y-3">
-                  {/* Compact Selected Borrower Bar */}
-                  <div className="rounded-xl border border-indigo-500/20 bg-slate-950/70 p-3.5 flex flex-col md:flex-row md:items-center justify-between gap-3">
-                    <div className="flex flex-wrap items-center gap-3 min-w-0">
-                      <div className="w-9 h-9 rounded-full bg-indigo-500/20 border border-indigo-500/30 flex items-center justify-center text-xs font-bold text-indigo-400 shrink-0">
+            <div className="space-y-3">
+              <div className="space-y-3 rounded-2xl border border-slate-800 bg-slate-900 p-3.5">
+                <StudentLibraryLookup
+                  key={`${currentInstitution.id}-${selectedBorrower?.id || ""}`}
+                  students={campusStudents}
+                  selectedStudentId={selectedBorrower?.id || ""}
+                  onSelectStudent={(student) => setSelectedBorrowerId(student.id)}
+                />
+                {selectedBorrower ? (
+                  <div className="rounded-xl border border-indigo-500/20 bg-slate-950/70 p-3 flex flex-wrap items-center justify-between gap-2.5">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="w-8 h-8 rounded-full bg-indigo-500/20 border border-indigo-500/30 flex items-center justify-center text-[11px] font-bold text-indigo-400 shrink-0">
                         {selectedBorrower.fullName
                           .split(" ")
                           .map((part) => part[0])
@@ -582,29 +582,28 @@ export function AdvancedCampusModulesView() {
                           .toUpperCase()}
                       </div>
                       <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-sm font-bold text-white">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="text-sm font-bold text-white truncate">
                             {selectedBorrower.fullName}
                           </span>
-                          <span className="px-2 py-0.5 rounded-md bg-indigo-500/10 border border-indigo-500/20 font-mono text-[11px] text-indigo-400">
+                          <span className="px-1.5 py-0.5 rounded bg-indigo-500/10 border border-indigo-500/20 font-mono text-[10px] text-indigo-400">
                             {selectedBorrower.id}
                           </span>
-                          <span className="text-[11px] text-slate-400 font-mono">
+                          <span className="text-[10px] text-slate-400 font-mono">
                             Roll: {selectedBorrower.rollNo}
                           </span>
                         </div>
-                        <div className="text-[11px] text-slate-400 mt-0.5">
+                        <div className="text-[11px] text-slate-400">
                           {selectedBorrower.currentProgramOrClass} • Attendance:{" "}
                           <strong className="text-slate-200">{selectedBorrower.attendancePercentage}%</strong>{" "}
-                          • Fee:{" "}
-                          <strong className="text-slate-200">{selectedBorrower.feeStatus}</strong>
+                          • Fee: <strong className="text-slate-200">{selectedBorrower.feeStatus}</strong>
                         </div>
                       </div>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <div className="flex flex-wrap items-center gap-1.5 shrink-0">
                       <span
-                        className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border ${
+                        className={`px-2 py-0.5 rounded-md text-[10px] font-semibold border ${
                           selectedBorrowerActiveLoans.length > 0
                             ? "bg-indigo-500/10 text-indigo-400 border-indigo-500/20"
                             : "bg-slate-900 text-slate-400 border-slate-800"
@@ -613,41 +612,43 @@ export function AdvancedCampusModulesView() {
                         📖 {selectedBorrowerActiveLoans.length} Issued
                       </span>
                       {selectedBorrowerFineDue > 0 && (
-                        <span className="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-rose-500/10 text-rose-400 border border-rose-500/20">
-                          Fine: ₹{selectedBorrowerFineDue.toLocaleString("en-IN")}
+                        <span className="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-rose-500/10 text-rose-400 border border-rose-500/20">
+                          Charges: ₹{selectedBorrowerFineDue.toLocaleString("en-IN")}
                         </span>
                       )}
                       <button
                         type="button"
                         onClick={() => setShowFullBorrowerProfile((prev) => !prev)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-800 text-[11px] font-semibold text-slate-300 hover:text-white"
+                        className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-900 border border-slate-800 text-[11px] font-semibold text-slate-300 hover:text-white"
                       >
                         {showFullBorrowerProfile ? (
                           <>
-                            <ChevronUp className="w-3.5 h-3.5" /> Hide Student Profile
+                            <ChevronUp className="w-3 h-3" /> Hide Profile
                           </>
                         ) : (
                           <>
-                            <ChevronDown className="w-3.5 h-3.5" /> Student Details
+                            <ChevronDown className="w-3 h-3" /> Details
                           </>
                         )}
                       </button>
                     </div>
                   </div>
+                ) : (
+                  <p className="text-xs text-slate-400">
+                    Search for a student or scan their QR ID to issue books or view their loan history.
+                  </p>
+                )}
+              </div>
 
-                  <StudentLibraryRecord
-                    student={selectedBorrower}
-                    loans={selectedBorrowerLoans}
-                    libraryBooks={libraryBooks}
-                    fees={fees}
-                    onReturnBook={handleStaffReturn}
-                    hideProfileDetails={!showFullBorrowerProfile}
-                  />
-                </div>
-              ) : (
-                <p className="text-xs text-slate-400">
-                  Search for a student or scan their QR ID to issue books or view their loan history.
-                </p>
+              {selectedBorrower && (
+                <StudentLibraryRecord
+                  student={selectedBorrower}
+                  loans={selectedBorrowerLoans}
+                  libraryBooks={libraryBooks}
+                  fees={fees}
+                  onReturnBook={handleStaffReturn}
+                  hideProfileDetails={!showFullBorrowerProfile}
+                />
               )}
             </div>
           )}
