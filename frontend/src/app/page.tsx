@@ -49,6 +49,20 @@ type AppTab =
   | "WEBSITE"
   | "PLATFORM_ADMIN";
 
+const subscribeTheme = (callback: () => void) => {
+  window.addEventListener("storage", callback);
+  window.addEventListener("camconx-theme-change", callback);
+  return () => {
+    window.removeEventListener("storage", callback);
+    window.removeEventListener("camconx-theme-change", callback);
+  };
+};
+
+const getClientTheme = (): "light" | "dark" =>
+  window.localStorage.getItem("camconx-theme") === "dark" ? "dark" : "light";
+
+const getServerTheme = (): "light" | "dark" => "light";
+
 function MainPlatformApp() {
   const { currentInstitution, selectInstitution, currentUser, logoutUser } = usePlatform();
   const [selectedTab, setSelectedTab] = useState<AppTab>(() => (currentUser ? "DASHBOARD" : "PLATFORM"));
@@ -56,10 +70,7 @@ function MainPlatformApp() {
   const [isLoginOpen, setIsLoginOpen] = useState(false);
   const [loginPreFill, setLoginPreFill] = useState<string | undefined>(undefined);
   const [loginEntryMode, setLoginEntryMode] = useState<"STANDARD" | "PLATFORM_ADMIN">("STANDARD");
-  const [theme, setTheme] = useState<"light" | "dark">(() => {
-    if (typeof window === "undefined") return "light";
-    return window.localStorage.getItem("camconx-theme") === "dark" ? "dark" : "light";
-  });
+  const theme = React.useSyncExternalStore(subscribeTheme, getClientTheme, getServerTheme);
 
   React.useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -67,9 +78,9 @@ function MainPlatformApp() {
 
   const toggleTheme = () => {
     const nextTheme = theme === "light" ? "dark" : "light";
-    setTheme(nextTheme);
-    document.documentElement.dataset.theme = nextTheme;
     window.localStorage.setItem("camconx-theme", nextTheme);
+    document.documentElement.dataset.theme = nextTheme;
+    window.dispatchEvent(new Event("camconx-theme-change"));
   };
 
   const effectiveRole = currentUser?.role ?? "PUBLIC";
@@ -154,7 +165,7 @@ function MainPlatformApp() {
               >
                 {theme === "light" ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
               </button>
-              {currentUser ? (
+              {currentUser && activeTab === "PLATFORM_ADMIN" ? null : currentUser ? (
                 <div className="flex items-center gap-2 bg-slate-950/80 px-2.5 py-1 rounded-xl border border-slate-800">
                   <div className="w-6 h-6 rounded-lg bg-indigo-600/30 border border-indigo-500/40 text-indigo-300 flex items-center justify-center font-bold text-[10px] uppercase">
                     {currentUser.role === "SUPER_ADMIN" ? "PA" : currentUser.role === "INSTITUTION_ADMIN" ? "AD" : currentUser.role === "FACULTY" ? "FA" : currentUser.role === "LIBRARIAN" ? "LB" : "ST"}
@@ -506,7 +517,7 @@ function MainPlatformApp() {
       </header>
 
       {/* Mobile/Tablet Nav - Role Adaptive (Hidden on Desktop Lg+) */}
-      {effectiveRole !== "PUBLIC" && (
+      {effectiveRole !== "PUBLIC" && !(effectiveRole === "SUPER_ADMIN" && activeTab === "PLATFORM_ADMIN") && (
       <div className="flex lg:hidden items-center justify-around bg-slate-900 border-b border-slate-800 p-2 text-xs overflow-x-auto gap-1">
         {effectiveRole === "SUPER_ADMIN" ? (
           <>
@@ -762,7 +773,12 @@ function MainPlatformApp() {
           />
         )}
         {activeTab === "PLATFORM_ADMIN" && hasTabAccess("PLATFORM_ADMIN") && (
-          <PlatformAdminDashboardView />
+          <PlatformAdminDashboardView
+            onLogout={() => {
+              logoutUser();
+              setActiveTab("PLATFORM");
+            }}
+          />
         )}
         {activeTab === "DASHBOARD" && hasTabAccess("DASHBOARD") && (
           <>
@@ -800,15 +816,15 @@ function MainPlatformApp() {
         {activeTab === "SETTINGS" && hasTabAccess("SETTINGS") && (
           <CampusSettingsCustomizerView key={currentInstitution.id} />
         )}
-        {activeTab === "WEBSITE" && hasTabAccess("WEBSITE") && <WebsiteEngineView />}
+        {activeTab === "WEBSITE" && hasTabAccess("WEBSITE") && (
+          <WebsiteEngineView key={currentInstitution.id} />
+        )}
       </main>
 
       {/* Registration Modal */}
       <InstitutionRegistrationModal
         isOpen={isRegisterOpen}
         onClose={() => setIsRegisterOpen(false)}
-        onNavigateToCustomizer={() => setActiveTab("SETTINGS")}
-        onOpenLogin={(identifier) => handleOpenLoginWithIdentifier(identifier)}
       />
 
       {/* Central Login Modal */}

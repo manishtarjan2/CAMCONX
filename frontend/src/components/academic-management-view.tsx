@@ -3,26 +3,15 @@
 import React, { useState } from "react";
 import { usePlatform } from "@/context/platform-context";
 import {
-  Users,
-  GraduationCap,
-  Award,
-  BookOpen,
-  CalendarCheck,
   CheckCircle,
   XCircle,
   Clock,
-  Filter,
   Search,
-  ChevronRight,
-  TrendingUp,
   FileSpreadsheet,
-  AlertCircle,
-  Layers,
   ArrowRight,
   UserPlus,
   Plus,
 } from "lucide-react";
-import { formatCurrency } from "@/lib/utils";
 import { StudentAdmissionModal } from "./student-admission-modal";
 import { CreateClassModal } from "./create-class-modal";
 import { UploadMarksModal } from "./upload-marks-modal";

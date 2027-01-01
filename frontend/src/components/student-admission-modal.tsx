@@ -48,12 +48,18 @@ export function StudentAdmissionModal({
   });
 
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submissionError, setSubmissionError] = useState("");
+  const canEnrollStudents = currentInstitution.status === "ACTIVE";
 
   if (!isOpen) return null;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!formData.fullName.trim()) return;
+    if (!canEnrollStudents) {
+      setSubmissionError("Student enrollment is locked until KYC is approved and the registration invoice is paid.");
+      return;
+    }
 
     setIsSubmitting(true);
 
@@ -75,6 +81,11 @@ export function StudentAdmissionModal({
       });
 
       setIsSubmitting(false);
+      if (!newStudent) {
+        setSubmissionError("Student enrollment is locked until KYC is approved and the registration invoice is paid.");
+        return;
+      }
+      setSubmissionError("");
       try {
         confetti({
           particleCount: 100,
@@ -124,6 +135,16 @@ export function StudentAdmissionModal({
 
         {/* Form Body */}
         <form onSubmit={handleSubmit} className="overflow-y-auto p-6 space-y-5">
+          {!canEnrollStudents && (
+            <div role="alert" className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-200">
+              This institution is not activated yet. CAMCONX enables student enrollment after KYC approval and registration invoice payment.
+            </div>
+          )}
+          {submissionError && (
+            <div role="alert" className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-200">
+              {submissionError}
+            </div>
+          )}
           {/* Permanent Academic Passport Notice */}
           <div className="p-3.5 rounded-xl bg-indigo-950/40 border border-indigo-500/20 flex items-start gap-3">
             <ShieldCheck className="w-5 h-5 text-indigo-400 shrink-0 mt-0.5" />
@@ -335,7 +356,7 @@ export function StudentAdmissionModal({
             </button>
             <button
               type="submit"
-              disabled={isSubmitting || !formData.fullName.trim()}
+              disabled={!canEnrollStudents || isSubmitting || !formData.fullName.trim()}
               className="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-xs font-bold flex items-center gap-2 transition shadow-lg shadow-indigo-600/30"
             >
               {isSubmitting ? (

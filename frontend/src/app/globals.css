@@ -69,7 +69,48 @@ html[data-theme="light"] .theme-app [class*="text-slate-300"] {
 
 html[data-theme="light"] .theme-app [class*="text-slate-400"],
 html[data-theme="light"] .theme-app [class*="text-slate-500"] {
-  color: #64748b !important;
+  color: #475569 !important;
+}
+
+html[data-theme="light"] .theme-app [class*="text-indigo-300"],
+html[data-theme="light"] .theme-app [class*="text-indigo-400"],
+html[data-theme="light"] .theme-app [class*="text-indigo-500"] {
+  color: #4338ca !important;
+}
+
+html[data-theme="light"] .theme-app [class*="text-sky-300"],
+html[data-theme="light"] .theme-app [class*="text-sky-400"],
+html[data-theme="light"] .theme-app [class*="text-sky-500"] {
+  color: #0369a1 !important;
+}
+
+html[data-theme="light"] .theme-app [class*="text-cyan-200"],
+html[data-theme="light"] .theme-app [class*="text-cyan-300"] {
+  color: #0e7490 !important;
+}
+
+html[data-theme="light"] .theme-app [class*="text-emerald-300"],
+html[data-theme="light"] .theme-app [class*="text-emerald-400"],
+html[data-theme="light"] .theme-app [class*="text-emerald-500"] {
+  color: #047857 !important;
+}
+
+html[data-theme="light"] .theme-app [class*="text-amber-200"],
+html[data-theme="light"] .theme-app [class*="text-amber-300"],
+html[data-theme="light"] .theme-app [class*="text-amber-400"],
+html[data-theme="light"] .theme-app [class*="text-amber-500"] {
+  color: #92400e !important;
+}
+
+html[data-theme="light"] .theme-app [class*="text-rose-200"],
+html[data-theme="light"] .theme-app [class*="text-rose-300"],
+html[data-theme="light"] .theme-app [class*="text-rose-400"],
+html[data-theme="light"] .theme-app [class*="text-rose-500"] {
+  color: #be123c !important;
+}
+
+html[data-theme="light"] .theme-app [class*="text-violet-300"] {
+  color: #6d28d9 !important;
 }
 
 html[data-theme="light"] .theme-app [class*="bg-indigo-600"][class*="text-white"],
@@ -99,8 +140,28 @@ html[data-theme="light"] .theme-app [class*="hover:bg-slate-800"]:hover {
   background-color: #e2e8f0 !important;
 }
 
+html[data-theme="light"] .theme-app input,
+html[data-theme="light"] .theme-app select,
+html[data-theme="light"] .theme-app textarea {
+  background-color: #ffffff !important;
+  border-color: #cbd5e1 !important;
+  color: #0f172a !important;
+}
+
+html[data-theme="light"] .theme-app input::placeholder,
+html[data-theme="light"] .theme-app textarea::placeholder {
+  color: #475569 !important;
+  opacity: 1;
+}
+
 html[data-theme="light"] .theme-app header,
 html[data-theme="light"] .theme-app footer,
 html[data-theme="light"] .theme-app [role="dialog"] {
   box-shadow: 0 10px 30px rgb(15 23 42 / 0.08);
+}
+
+.platform-admin [class*="text-[9px]"],
+.platform-admin [class*="text-[10px]"] {
+  font-size: 0.6875rem;
+  line-height: 1.35;
 }

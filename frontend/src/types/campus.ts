@@ -14,6 +14,33 @@ export interface PlatformSubscriptionInvoice {
   periodEnd: string;
   issuedAt: string;
   dueDate: string;
+  baseAmount: number;
+  commissionRate: number;
+  commissionAmount: number;
+  amount: number;
+  status: "PENDING" | "PAID";
+  paidAt?: string;
+  paymentReference?: string;
+}
+
+export interface PlatformCommissionRates {
+  SCHOOL: Record<SubscriptionCadence, number>;
+  COLLEGE: Record<SubscriptionCadence, number>;
+}
+
+export interface PlatformRegistrationPricing {
+  SCHOOL: { amount: number; gstRate: number };
+  COLLEGE: { amount: number; gstRate: number };
+}
+
+export interface PlatformRegistrationInvoice {
+  id: string;
+  institutionId: string;
+  issuedAt: string;
+  dueDate: string;
+  baseAmount: number;
+  gstRate: number;
+  gstAmount: number;
   amount: number;
   status: "PENDING" | "PAID";
   paidAt?: string;
@@ -52,8 +79,16 @@ export interface Institution {
   establishedYear: number;
   city: string;
   state: string;
+  fullAddress?: string;
+  authorityName?: string;
+  authorityDesignation?: string;
+  officialEmail?: string;
+  officialPhone?: string;
+  panNumber?: string;
   logoUrl?: string;
   gstNumber?: string;
+  kycStatus?: "NOT_SUBMITTED" | "PENDING" | "APPROVED" | "REJECTED";
+  kycDocumentNames?: string[];
   managedBy?: string; // "CAMCONX Cloud Network"
   status: 'PENDING' | 'APPROVED' | 'ACTIVE';
   stats: {

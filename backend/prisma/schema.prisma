@@ -1,5 +1,5 @@
 datasource db {
-  provider = "postgresql"
+  provider = "mongodb"
   url      = env("DATABASE_URL")
 }
 
@@ -44,7 +44,7 @@ enum InstitutionStatus {
 }
 
 model User {
-  id               String       @id @default(uuid())
+  id               String       @id @map("_id") @default(uuid())
   camGlobalId      String       @unique // e.g. CAM-ADM-00000001, CAM-STU-00000001
   email            String       @unique
   phone            String?      @unique
@@ -61,8 +61,6 @@ model User {
   parentProfile    ParentProfile?
   auditLogs        AuditLog[]
 
-  @@index([camGlobalId])
-  @@index([email])
 }
 
 // -------------------------------------------------------------
@@ -70,14 +68,14 @@ model User {
 // -------------------------------------------------------------
 
 model Tenant {
-  id             String       @id @default(uuid()) // Unique isolated tenant key
+  id             String       @id @map("_id") @default(uuid()) // Unique isolated tenant key
   slug           String       @unique
   createdAt      DateTime     @default(now())
   institution    Institution?
 }
 
 model Institution {
-  id                 String             @id // CAM-INS-000001
+  id                 String             @id @map("_id") // CAM-INS-000001
   tenantId           String             @unique
   tenant             Tenant             @relation(fields: [tenantId], references: [id])
   legalName          String
@@ -109,12 +107,10 @@ model Institution {
   hostelBlocks       HostelBlock[]
   website            WebsiteConfig?
 
-  @@index([tenantId])
-  @@index([subdomain])
 }
 
 model Membership {
-  id             String       @id @default(uuid())
+  id             String       @id @map("_id") @default(uuid())
   userId         String
   user           User         @relation(fields: [userId], references: [id])
   institutionId  String
@@ -133,7 +129,7 @@ model Membership {
 // -------------------------------------------------------------
 
 model StudentProfile {
-  id               String       @id @default(uuid())
+  id               String       @id @map("_id") @default(uuid())
   userId           String       @unique
   user             User         @relation(fields: [userId], references: [id])
   camStudentId     String       @unique // e.g. CAM-STU-00045821
@@ -148,11 +144,10 @@ model StudentProfile {
   passportStages   AcademicPassportStage[]
   parents          StudentParentLink[]
 
-  @@index([camStudentId])
 }
 
 model StudentParentLink {
-  id               String          @id @default(uuid())
+  id               String          @id @map("_id") @default(uuid())
   studentId        String
   student          StudentProfile  @relation(fields: [studentId], references: [id])
   parentId         String
@@ -163,7 +158,7 @@ model StudentParentLink {
 }
 
 model ParentProfile {
-  id               String              @id @default(uuid())
+  id               String              @id @map("_id") @default(uuid())
   userId           String              @unique
   user             User                @relation(fields: [userId], references: [id])
   camParentId      String              @unique // CAM-PAR-00000001
@@ -172,7 +167,7 @@ model ParentProfile {
 }
 
 model FacultyProfile {
-  id               String              @id @default(uuid())
+  id               String              @id @map("_id") @default(uuid())
   userId           String              @unique
   user             User                @relation(fields: [userId], references: [id])
   camFacultyId     String              @unique // CAM-FAC-00000001
@@ -187,7 +182,7 @@ model FacultyProfile {
 // -------------------------------------------------------------
 
 model AcademicPassportStage {
-  id                   String          @id @default(uuid())
+  id                   String          @id @map("_id") @default(uuid())
   studentId            String
   student              StudentProfile  @relation(fields: [studentId], references: [id])
   academicYear         String
@@ -204,7 +199,7 @@ model AcademicPassportStage {
 }
 
 model AcademicYear {
-  id             String       @id @default(uuid())
+  id             String       @id @map("_id") @default(uuid())
   institutionId  String
   institution    Institution  @relation(fields: [institutionId], references: [id])
   name           String       // "2026-2027"
@@ -217,7 +212,7 @@ model AcademicYear {
 }
 
 model SchoolClass {
-  id             String       @id @default(uuid())
+  id             String       @id @map("_id") @default(uuid())
   institutionId  String
   institution    Institution  @relation(fields: [institutionId], references: [id])
   name           String       // Class 10
@@ -228,7 +223,7 @@ model SchoolClass {
 }
 
 model Department {
-  id             String       @id @default(uuid())
+  id             String       @id @map("_id") @default(uuid())
   institutionId  String
   institution    Institution  @relation(fields: [institutionId], references: [id])
   name           String       // Computer Science & Engineering
@@ -239,7 +234,7 @@ model Department {
 }
 
 model Course {
-  id             String       @id @default(uuid())
+  id             String       @id @map("_id") @default(uuid())
   departmentId   String
   department     Department   @relation(fields: [departmentId], references: [id])
   name           String       // B.Tech CSE
@@ -257,7 +252,7 @@ enum EnrollmentStatus {
 }
 
 model Enrollment {
-  id               String            @id @default(uuid())
+  id               String            @id @map("_id") @default(uuid())
   studentId        String
   student          StudentProfile    @relation(fields: [studentId], references: [id])
   institutionId    String
@@ -281,7 +276,7 @@ model Enrollment {
 // -------------------------------------------------------------
 
 model Attendance {
-  id               String          @id @default(uuid())
+  id               String          @id @map("_id") @default(uuid())
   studentId        String
   student          StudentProfile  @relation(fields: [studentId], references: [id])
   date             DateTime
@@ -293,7 +288,7 @@ model Attendance {
 }
 
 model ExamMark {
-  id               String          @id @default(uuid())
+  id               String          @id @map("_id") @default(uuid())
   studentId        String
   student          StudentProfile  @relation(fields: [studentId], references: [id])
   examTitle        String
@@ -313,7 +308,7 @@ enum FeeStatus {
 }
 
 model FeeStructure {
-  id             String       @id @default(uuid())
+  id             String       @id @map("_id") @default(uuid())
   institutionId  String
   institution    Institution  @relation(fields: [institutionId], references: [id])
   title          String
@@ -322,7 +317,7 @@ model FeeStructure {
 }
 
 model StudentFee {
-  id               String          @id @default(uuid())
+  id               String          @id @map("_id") @default(uuid())
   institutionId    String
   institution      Institution     @relation(fields: [institutionId], references: [id])
   studentId        String
@@ -340,7 +335,7 @@ model StudentFee {
 }
 
 model Admission {
-  id             String       @id @default(uuid())
+  id             String       @id @map("_id") @default(uuid())
   institutionId  String
   institution    Institution  @relation(fields: [institutionId], references: [id])
   applicantName  String
@@ -356,7 +351,7 @@ model Admission {
 }
 
 model TransportRoute {
-  id             String       @id @default(uuid())
+  id             String       @id @map("_id") @default(uuid())
   institutionId  String
   institution    Institution  @relation(fields: [institutionId], references: [id])
   routeNumber    String
@@ -370,7 +365,7 @@ model TransportRoute {
 }
 
 model HostelBlock {
-  id             String       @id @default(uuid())
+  id             String       @id @map("_id") @default(uuid())
   institutionId  String
   institution    Institution  @relation(fields: [institutionId], references: [id])
   name           String
@@ -384,7 +379,7 @@ model HostelBlock {
 }
 
 model WebsiteConfig {
-  id             String       @id @default(uuid())
+  id             String       @id @map("_id") @default(uuid())
   institutionId  String       @unique
   institution    Institution  @relation(fields: [institutionId], references: [id])
   heroTitle      String
@@ -394,7 +389,7 @@ model WebsiteConfig {
 }
 
 model AuditLog {
-  id             String       @id @default(uuid())
+  id             String       @id @map("_id") @default(uuid())
   userId         String
   user           User         @relation(fields: [userId], references: [id])
   institutionId  String?

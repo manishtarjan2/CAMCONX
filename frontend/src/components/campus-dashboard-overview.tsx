@@ -52,7 +52,9 @@ export function CampusDashboardOverview({
   return (
     <div className="space-y-6 animate-fadeIn">
       {/* Top Welcome Bar with Tenant Switcher */}
-      <div className="bg-gradient-to-r from-slate-900 via-indigo-950/40 to-slate-900 border border-slate-800 rounded-2xl p-6 relative overflow-hidden">
+      <div className="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden shadow-sm">
+        <div className="h-1 w-full bg-gradient-to-r from-indigo-500 via-sky-500 to-emerald-500" />
+        <div className="p-6 relative">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="flex items-center gap-4">
             {/* Campus Crest / Logo */}
@@ -129,6 +131,7 @@ export function CampusDashboardOverview({
               </button>
             )}
           </div>
+        </div>
         </div>
       </div>
 

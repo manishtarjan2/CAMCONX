@@ -45,6 +45,46 @@ const qrSvgToPngDataUrl = async (svg: SVGSVGElement) => {
   }
 };
 
+const loadIdCardPhoto = async (source: string): Promise<string | null> => {
+  try {
+    const response = await fetch(source);
+    if (!response.ok) return null;
+    const blob = await response.blob();
+    if (blob.type !== "image/jpeg" && blob.type !== "image/png") return null;
+
+    const imageUrl = URL.createObjectURL(blob);
+    try {
+      const image = new Image();
+      image.src = imageUrl;
+      await image.decode();
+
+      const canvas = document.createElement("canvas");
+      canvas.width = 320;
+      canvas.height = 384;
+      const context = canvas.getContext("2d");
+      if (!context) return null;
+      context.fillStyle = "#e2e8f0";
+      context.fillRect(0, 0, canvas.width, canvas.height);
+
+      const scale = Math.max(canvas.width / image.naturalWidth, canvas.height / image.naturalHeight);
+      const drawWidth = image.naturalWidth * scale;
+      const drawHeight = image.naturalHeight * scale;
+      context.drawImage(
+        image,
+        (canvas.width - drawWidth) / 2,
+        (canvas.height - drawHeight) / 2,
+        drawWidth,
+        drawHeight,
+      );
+      return canvas.toDataURL("image/jpeg", 0.82);
+    } finally {
+      URL.revokeObjectURL(imageUrl);
+    }
+  } catch {
+    return null;
+  }
+};
+
 export function AcademicPassportView() {
   const {
     students,
@@ -141,144 +181,170 @@ export function AcademicPassportView() {
       format: [cardWidth, cardHeight],
     });
     let missingPhotoCount = 0;
+    const cardsPerBatch = 6;
 
-    for (const [index, cardStudent] of visibleStudents.entries()) {
-      if (index > 0) pdf.addPage([cardWidth, cardHeight], "portrait");
-
-      const barcodeSvg = document.getElementById(`student-id-barcode-${cardStudent.id}`);
-      if (!(barcodeSvg instanceof SVGSVGElement)) {
-        window.alert(`Could not create the barcode for ${cardStudent.fullName}'s ID card.`);
-        return;
-      }
-
-      let barcodePng: string;
+    for (let batchStart = 0; batchStart < visibleStudents.length; batchStart += cardsPerBatch) {
+      const currentBatch = visibleStudents.slice(batchStart, batchStart + cardsPerBatch);
+      let preparedBatch: Array<{
+        index: number;
+        cardStudent: (typeof visibleStudents)[number];
+        barcodePng: string;
+        photoDataUrl: string | null;
+      }>;
       try {
-        barcodePng = await qrSvgToPngDataUrl(barcodeSvg);
-      } catch (error) {
-        window.alert(
-          error instanceof Error
-            ? `Could not create the ID barcode: ${error.message}`
-            : "Could not create the ID barcode.",
+        preparedBatch = await Promise.all(
+          currentBatch.map(async (cardStudent, batchIndex) => {
+            const barcodeSvg = document.getElementById(`student-id-barcode-${cardStudent.id}`);
+            if (!(barcodeSvg instanceof SVGSVGElement)) {
+              throw new Error(`Could not create the barcode for ${cardStudent.fullName}'s ID card.`);
+            }
+
+            const [barcodePng, photoDataUrl] = await Promise.all([
+              qrSvgToPngDataUrl(barcodeSvg),
+              loadIdCardPhoto(cardStudent.avatar),
+            ]);
+            return { index: batchStart + batchIndex, cardStudent, barcodePng, photoDataUrl };
+          }),
         );
+      } catch (error) {
+        window.alert(error instanceof Error ? error.message : "Could not prepare student ID cards.");
         return;
       }
 
-      let photoDataUrl: string | null = null;
-      try {
-        const response = await fetch(cardStudent.avatar);
-        if (response.ok) {
-          const blob = await response.blob();
-          if (blob.type === "image/jpeg" || blob.type === "image/png") {
-            photoDataUrl = await new Promise((resolve) => {
-              const reader = new FileReader();
-              reader.onload = () => resolve(typeof reader.result === "string" ? reader.result : null);
-              reader.onerror = () => resolve(null);
-              reader.readAsDataURL(blob);
-            });
+      for (const { index, cardStudent, barcodePng, photoDataUrl } of preparedBatch) {
+        if (index > 0) pdf.addPage([cardWidth, cardHeight], "portrait");
+        if (!photoDataUrl) missingPhotoCount += 1;
+
+        const initials = cardStudent.fullName
+          .split(/\s+/)
+          .filter(Boolean)
+          .slice(0, 2)
+          .map((part) => part[0])
+          .join("")
+          .toUpperCase();
+        const drawFitText = (
+          text: string,
+          x: number,
+          y: number,
+          maxWidth: number,
+          initialFontSize: number,
+        ) => {
+          let fontSize = initialFontSize;
+          pdf.setFontSize(fontSize);
+          while (pdf.getTextWidth(text) > maxWidth && fontSize > 3) {
+            fontSize = Math.max(3, Number((fontSize - 0.2).toFixed(1)));
+            pdf.setFontSize(fontSize);
           }
-        }
-      } catch {
-        photoDataUrl = null;
-      }
+          pdf.text(text, x, y);
+        };
 
-      if (!photoDataUrl) missingPhotoCount += 1;
-      const initials = cardStudent.fullName
-        .split(/\s+/)
-        .filter(Boolean)
-        .slice(0, 2)
-        .map((part) => part[0])
-        .join("")
-        .toUpperCase();
-
-      pdf.setFillColor(248, 250, 252);
-      pdf.roundedRect(1, 1, cardWidth - 2, cardHeight - 2, 2, 2, "F");
-      pdf.setDrawColor(203, 213, 225);
-      pdf.roundedRect(1, 1, cardWidth - 2, cardHeight - 2, 2, 2, "S");
-      pdf.setFillColor(15, 23, 42);
-      pdf.roundedRect(1, 1, cardWidth - 2, 13, 2, 2, "F");
-      pdf.setTextColor(255, 255, 255);
-      pdf.setFont("helvetica", "bold");
-      pdf.setFontSize(6.5);
-      pdf.text("CAMCONX · STUDENT ID CARD", cardWidth / 2, 6.5, { align: "center" });
-      pdf.setFont("helvetica", "normal");
-      pdf.setFontSize(5);
-      pdf.text(
-        pdf.splitTextToSize(currentInstitution.displayName || currentInstitution.name, cardWidth - 8).slice(0, 1),
-        cardWidth / 2,
-        10.5,
-        { align: "center" },
-      );
-
-      pdf.setFillColor(226, 232, 240);
-      pdf.roundedRect(4, 16, 15, 18, 1.5, 1.5, "F");
-      if (photoDataUrl) {
-        const photoFormat = photoDataUrl.startsWith("data:image/png") ? "PNG" : "JPEG";
-        pdf.addImage(photoDataUrl, photoFormat, 4.5, 16.5, 14, 17);
-      } else {
-        pdf.setTextColor(79, 70, 229);
+        pdf.setFillColor(248, 250, 252);
+        pdf.roundedRect(1, 1, cardWidth - 2, cardHeight - 2, 2, 2, "F");
+        pdf.setDrawColor(203, 213, 225);
+        pdf.roundedRect(1, 1, cardWidth - 2, cardHeight - 2, 2, 2, "S");
+        pdf.setFillColor(15, 23, 42);
+        pdf.roundedRect(1, 1, cardWidth - 2, 15, 2, 2, "F");
+        pdf.setFillColor(79, 70, 229);
+        pdf.roundedRect(4, 4, 7, 7, 1, 1, "F");
+        pdf.setTextColor(255, 255, 255);
         pdf.setFont("helvetica", "bold");
-        pdf.setFontSize(11);
-        pdf.text(initials || "CX", 11.5, 26, { align: "center" });
+        pdf.setFontSize(4.5);
+        pdf.text("CX", 7.5, 8.6, { align: "center" });
+        pdf.setFontSize(6.1);
+        pdf.text("CAMCONX · STUDENT ID CARD", 13, 7);
+        pdf.setFont("helvetica", "normal");
+        pdf.setFontSize(4.2);
+        const institutionLines = pdf
+          .splitTextToSize(currentInstitution.displayName || currentInstitution.name, cardWidth - 17)
+          .slice(0, 2);
+        pdf.text(institutionLines, 13, 11.5, { lineHeightFactor: 1.05 });
+
+        pdf.setFillColor(226, 232, 240);
+        pdf.roundedRect(4, 18, 16, 19, 1.5, 1.5, "F");
+        if (photoDataUrl) {
+          const photoFormat = photoDataUrl.startsWith("data:image/png") ? "PNG" : "JPEG";
+          pdf.addImage(photoDataUrl, photoFormat, 4.4, 18.4, 15.2, 18.2);
+        } else {
+          pdf.setTextColor(79, 70, 229);
+          pdf.setFont("helvetica", "bold");
+          pdf.setFontSize(11);
+          pdf.text(initials || "CX", 12, 29, { align: "center" });
+        }
+
+        const detailX = 23;
+        const detailWidth = cardWidth - detailX - 4;
+        pdf.setTextColor(15, 23, 42);
+        pdf.setFont("helvetica", "bold");
+        pdf.setFontSize(6.2);
+        const nameLines = pdf.splitTextToSize(cardStudent.fullName, detailWidth).slice(0, 2);
+        pdf.text(nameLines, detailX, 20, { lineHeightFactor: 1.05 });
+        const studentIdY = 20 + nameLines.length * 3.1;
+        pdf.setFont("courier", "bold");
+        pdf.setTextColor(79, 70, 229);
+        drawFitText(cardStudent.id, detailX, studentIdY, detailWidth, 4.3);
+        pdf.setFont("helvetica", "normal");
+        pdf.setTextColor(51, 65, 85);
+        pdf.setFontSize(4);
+        const classLines = pdf
+          .splitTextToSize(cardStudent.currentProgramOrClass, detailWidth)
+          .slice(0, 2);
+        pdf.text(classLines, detailX, studentIdY + 4.2, { lineHeightFactor: 1.05 });
+
+        pdf.setFont("helvetica", "bold");
+        pdf.setFontSize(4.1);
+        pdf.setTextColor(71, 85, 105);
+        pdf.text("PERSONAL DETAILS", 4, 40);
+        pdf.setDrawColor(203, 213, 225);
+        pdf.line(4, 42, cardWidth - 4, 42);
+        pdf.setFont("helvetica", "normal");
+        pdf.setTextColor(51, 65, 85);
+        pdf.setFontSize(3.8);
+        pdf.text("DOB", 4, 46);
+        drawFitText(cardStudent.dob || "Not provided", 12, 46, 14, 4);
+        pdf.text("BLOOD", 29, 46);
+        drawFitText(cardStudent.bloodGroup || "—", 39, 46, 10, 4);
+        pdf.text("GENDER", 4, 50);
+        drawFitText(cardStudent.gender || "Not provided", 14, 50, 12, 4);
+        pdf.text("ROLL NO", 29, 50);
+        drawFitText(cardStudent.rollNo || "Not provided", 39, 50, 11, 4);
+
+        pdf.setDrawColor(226, 232, 240);
+        pdf.line(4, 53, cardWidth - 4, 53);
+        pdf.setFont("helvetica", "bold");
+        pdf.setFontSize(4.1);
+        pdf.setTextColor(71, 85, 105);
+        pdf.text("CONTACT & GUARDIAN", 4, 56);
+        pdf.setFont("helvetica", "normal");
+        pdf.setTextColor(51, 65, 85);
+        const contactRows = [
+          ["PHONE", cardStudent.phone || "Not provided"],
+          ["EMAIL", cardStudent.email || "Not provided"],
+          ["GUARDIAN", cardStudent.parentName || "Not provided"],
+          ["GUARDIAN PHONE", cardStudent.parentPhone || "Not provided"],
+        ] as const;
+        contactRows.forEach(([label, value], index) => {
+          const rowY = 60 + index * 3.5;
+          pdf.setFontSize(3.6);
+          pdf.text(label, 4, rowY);
+          drawFitText(value, 18, rowY, cardWidth - 22, 4);
+        });
+
+        pdf.setFont("helvetica", "bold");
+        pdf.setFontSize(4);
+        pdf.setTextColor(71, 85, 105);
+        pdf.text("ADDRESS", 4, 75);
+        pdf.setFont("helvetica", "normal");
+        pdf.setFontSize(3.7);
+        pdf.setTextColor(51, 65, 85);
+        const addressLines = pdf
+          .splitTextToSize(cardStudent.address?.trim() || "Not provided", 28)
+          .slice(0, 3);
+        pdf.text(addressLines, 4, 78, { lineHeightFactor: 1.05 });
+        pdf.addImage(barcodePng, "PNG", 37, 72.5, 11, 11);
+        pdf.setFont("helvetica", "bold");
+        pdf.setFontSize(3.8);
+        pdf.text("SCAN ID", 42.5, 84.5, { align: "center" });
       }
-
-      const detailX = 21;
-      const detailWidth = cardWidth - detailX - 4;
-      pdf.setTextColor(15, 23, 42);
-      pdf.setFont("helvetica", "bold");
-      pdf.setFontSize(6.5);
-      const nameLines = pdf.splitTextToSize(cardStudent.fullName, detailWidth).slice(0, 2);
-      pdf.text(nameLines, detailX, 19);
-      const studentIdY = 19 + nameLines.length * 3.2 + 1;
-      pdf.setFont("courier", "bold");
-      pdf.setFontSize(4.5);
-      pdf.setTextColor(79, 70, 229);
-      pdf.text(cardStudent.id, detailX, studentIdY);
-      pdf.setFont("helvetica", "normal");
-      pdf.setFontSize(4.5);
-      pdf.setTextColor(51, 65, 85);
-      const classLines = pdf.splitTextToSize(cardStudent.currentProgramOrClass, detailWidth).slice(0, 2);
-      pdf.text(classLines, detailX, studentIdY + 5);
-
-      pdf.setFont("helvetica", "bold");
-      pdf.setFontSize(4);
-      pdf.setTextColor(71, 85, 105);
-      pdf.text("PERSONAL DETAILS", 4, 37);
-      pdf.setDrawColor(203, 213, 225);
-      pdf.line(4, 39, cardWidth - 4, 39);
-      pdf.setFont("helvetica", "normal");
-      pdf.setFontSize(4.1);
-      pdf.setTextColor(51, 65, 85);
-      pdf.text("DOB", 4, 43);
-      pdf.text(cardStudent.dob || "Not provided", 12, 43);
-      pdf.text("BLOOD", 29, 43);
-      pdf.text(cardStudent.bloodGroup || "—", 39, 43);
-      pdf.text("GENDER", 4, 47);
-      pdf.text(cardStudent.gender || "Not provided", 14, 47);
-      pdf.text("ROLL NO", 29, 47);
-      pdf.text(cardStudent.rollNo || "Not provided", 39, 47);
-      pdf.text("PHONE", 4, 51);
-      pdf.text(pdf.splitTextToSize(cardStudent.phone || "Not provided", cardWidth - 22).slice(0, 1), 17, 51);
-      pdf.text("EMAIL", 4, 54.5);
-      pdf.text(pdf.splitTextToSize(cardStudent.email || "Not provided", cardWidth - 22).slice(0, 1), 17, 54.5);
-      pdf.text("GUARDIAN", 4, 58);
-      pdf.text(pdf.splitTextToSize(cardStudent.parentName || "Not provided", cardWidth - 22).slice(0, 1), 17, 58);
-      pdf.text("GUARDIAN PHONE", 4, 61.5);
-      pdf.text(pdf.splitTextToSize(cardStudent.parentPhone || "Not provided", cardWidth - 22).slice(0, 1), 20, 61.5);
-      pdf.setFont("helvetica", "bold");
-      pdf.setFontSize(4);
-      pdf.setTextColor(71, 85, 105);
-      pdf.text("ADDRESS", 4, 65);
-      pdf.setFont("helvetica", "normal");
-      pdf.setFontSize(3.8);
-      pdf.setTextColor(51, 65, 85);
-      const addressLines = pdf
-        .splitTextToSize(cardStudent.address?.trim() || "Not provided", 26)
-        .slice(0, 4);
-      pdf.text(addressLines, 4, 68);
-      pdf.addImage(barcodePng, "PNG", 34, 65, 15, 15);
-      pdf.setFont("helvetica", "bold");
-      pdf.setFontSize(4.2);
-      pdf.text("SCAN ID", 41.5, 82.5, { align: "center" });
     }
 
     const classSlug = selectedClassId === "ALL"
@@ -325,8 +391,9 @@ export function AcademicPassportView() {
         ))}
       </div>
       {/* Top Banner & Student Selector */}
-      <div className="bg-gradient-to-r from-slate-900 via-indigo-950/60 to-slate-900 border border-slate-800 rounded-2xl p-6 relative overflow-hidden">
-        <div className="absolute top-0 right-0 w-96 h-96 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none" />
+      <div className="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden shadow-sm">
+        <div className="h-1 w-full bg-gradient-to-r from-indigo-500 via-sky-500 to-emerald-500" />
+        <div className="p-6 relative">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 relative z-10">
           <div>
             <div className="flex items-center gap-2 mb-2">
@@ -408,6 +475,7 @@ export function AcademicPassportView() {
             </button>
           </div>
         </div>
+        </div>
       </div>
 
       {/* Filtered Student Directory */}
@@ -465,7 +533,7 @@ export function AcademicPassportView() {
       {/* Main Passport Card */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Left Column: Official Digital ID Card */}
-        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 flex flex-col justify-between shadow-xl relative overflow-hidden">
+        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 flex flex-col justify-between shadow-xl relative overflow-hidden lg:sticky lg:top-28 lg:self-start">
           <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-sky-400 via-indigo-500 to-emerald-400" />
 
           <div>
@@ -770,7 +838,7 @@ export function AcademicPassportView() {
                   className="w-full px-3 py-2 rounded-lg bg-slate-800 border border-slate-700 text-white text-xs focus:outline-none focus:border-indigo-500"
                 >
                   {institutions
-                    .filter((ins) => ins.id !== student.currentInstitutionId)
+                    .filter((ins) => ins.id !== student.currentInstitutionId && ins.status === "ACTIVE")
                     .map((ins) => (
                       <option key={ins.id} value={ins.id}>
                         {ins.name} ({ins.type})

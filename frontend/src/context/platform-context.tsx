@@ -19,6 +19,9 @@ import {
   FeeStructure,
   FeeCharge,
   LibraryLoan,
+  PlatformCommissionRates,
+  PlatformRegistrationInvoice,
+  PlatformRegistrationPricing,
   PlatformSubscriptionInvoice,
   PlatformSubscriptionPrices,
   SubscriptionCadence,
@@ -71,6 +74,9 @@ interface PlatformContextType {
   feeStructures: FeeStructure[];
   admissions: AdmissionInquiry[];
   transportRoutes: TransportRoute[];
+  addTransportRoute: (data: Omit<TransportRoute, "id" | "allocatedStudents">) => TransportRoute;
+  updateTransportRouteStatus: (routeId: string, status: TransportRoute["status"]) => void;
+  adjustTransportRouteSeats: (routeId: string, delta: 1 | -1) => void;
   hostelBlocks: HostelBlock[];
   hostelAllocations: HostelAllocation[];
   allotHostelRoom: (data: Omit<HostelAllocation, "id" | "status">) => {
@@ -88,7 +94,10 @@ interface PlatformContextType {
   placements: CollegePlacementDrive[];
   auditLogs: SecurityAuditRecord[];
   platformSubscriptionPrices: PlatformSubscriptionPrices;
+  platformCommissionRates: PlatformCommissionRates;
+  platformRegistrationPricing: PlatformRegistrationPricing;
   platformSubscriptionInvoices: PlatformSubscriptionInvoice[];
+  platformRegistrationInvoices: PlatformRegistrationInvoice[];
   activeRole:
   | "SUPER_ADMIN"
   | "INSTITUTION_ADMIN"
@@ -119,9 +128,9 @@ interface PlatformContextType {
   updateStudentAttendance: (studentId: string, subject: string, status: "Present" | "Absent" | "Late") => void;
   updateWebsiteContent: (heroTitle: string, heroSubtitle: string, isPublished: boolean) => void;
   payFeeTransaction: (transactionId: string, mode: "UPI" | "NetBanking" | "Card") => void;
-  advanceAdmissionStage: (inquiryId: string, nextStage: AdmissionInquiry["stage"]) => void;
+  advanceAdmissionStage: (inquiryId: string, nextStage: AdmissionInquiry["stage"]) => boolean;
   addAdmissionInquiry: (data: Partial<AdmissionInquiry>) => void;
-  enrollStudent: (studentData: Partial<StudentRecord>) => StudentRecord;
+  enrollStudent: (studentData: Partial<StudentRecord>) => StudentRecord | null;
   borrowBook: (bookId: string, studentId: string) => LibraryLoan | null;
   returnBook: (loanId: string) => LibraryLoan | null;
   createLibraryFineInvoice: (loanId: string) => FeeTransaction | null;
@@ -212,7 +221,7 @@ interface PlatformContextType {
     room: string;
   }) => ExamSubjectAssignment;
   removeExamSubjectAssignment: (assignmentId: string) => void;
-  updateInstitutionModules: (modules: Partial<Institution['modules']>) => void;
+  updateInstitutionModules: (modules: Partial<Institution['modules']>, institutionId?: string) => void;
   updateInstitutionDetails: (data: Partial<Institution>) => void;
   updateFeeStructure: (structure: FeeStructure) => void;
   generateFeeBill: (
@@ -227,6 +236,25 @@ interface PlatformContextType {
     institutionType: InstitutionType,
     cadence: SubscriptionCadence,
     amount: number
+  ) => boolean;
+  updatePlatformCommissionRate: (
+    institutionType: InstitutionType,
+    cadence: SubscriptionCadence,
+    rate: number
+  ) => boolean;
+  updatePlatformRegistrationPricing: (
+    institutionType: InstitutionType,
+    amount: number,
+    gstRate: number
+  ) => boolean;
+  reviewInstitutionKyc: (
+    institutionId: string,
+    decision: "APPROVED" | "REJECTED",
+    dueDate: string
+  ) => boolean;
+  markPlatformRegistrationInvoicePaid: (
+    invoiceId: string,
+    paymentReference?: string
   ) => boolean;
   createPlatformSubscriptionInvoice: (
     institutionId: string,
@@ -246,7 +274,7 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
   const [fees, setFees] = useState<FeeTransaction[]>(INITIAL_FEES);
   const [feeStructures, setFeeStructures] = useState<FeeStructure[]>(INITIAL_FEE_STRUCTURES);
   const [admissions, setAdmissions] = useState<AdmissionInquiry[]>(INITIAL_ADMISSIONS);
-  const [transportRoutes] = useState<TransportRoute[]>(INITIAL_ROUTES);
+  const [transportRoutes, setTransportRoutes] = useState<TransportRoute[]>(INITIAL_ROUTES);
   const [hostelBlocks, setHostelBlocks] = useState<HostelBlock[]>(INITIAL_HOSTELS);
   const [hostelAllocations, setHostelAllocations] = useState<HostelAllocation[]>(
     INITIAL_HOSTEL_ALLOCATIONS
@@ -274,8 +302,20 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
       SCHOOL: { MONTHLY: 0, YEARLY: 0 },
       COLLEGE: { MONTHLY: 0, YEARLY: 0 },
     });
+  const [platformCommissionRates, setPlatformCommissionRates] =
+    useState<PlatformCommissionRates>({
+      SCHOOL: { MONTHLY: 0, YEARLY: 0 },
+      COLLEGE: { MONTHLY: 0, YEARLY: 0 },
+    });
+  const [platformRegistrationPricing, setPlatformRegistrationPricing] =
+    useState<PlatformRegistrationPricing>({
+      SCHOOL: { amount: 0, gstRate: 18 },
+      COLLEGE: { amount: 0, gstRate: 18 },
+    });
   const [platformSubscriptionInvoices, setPlatformSubscriptionInvoices] =
     useState<PlatformSubscriptionInvoice[]>([]);
+  const [platformRegistrationInvoices, setPlatformRegistrationInvoices] =
+    useState<PlatformRegistrationInvoice[]>([]);
 
   const [activeRole, setActiveRole] = useState<
     | "SUPER_ADMIN"
@@ -332,6 +372,97 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
     return true;
   };
 
+  const updatePlatformCommissionRate = (
+    institutionType: InstitutionType,
+    cadence: SubscriptionCadence,
+    rate: number
+  ): boolean => {
+    if (!Number.isFinite(rate) || rate < 0 || rate > 100) return false;
+    setPlatformCommissionRates((previous) => ({
+      ...previous,
+      [institutionType]: { ...previous[institutionType], [cadence]: rate },
+    }));
+    return true;
+  };
+
+  const updatePlatformRegistrationPricing = (
+    institutionType: InstitutionType,
+    amount: number,
+    gstRate: number
+  ): boolean => {
+    if (!Number.isFinite(amount) || amount < 0 || !Number.isFinite(gstRate) || gstRate < 0 || gstRate > 100) {
+      return false;
+    }
+    setPlatformRegistrationPricing((previous) => ({
+      ...previous,
+      [institutionType]: { amount, gstRate },
+    }));
+    return true;
+  };
+
+  const reviewInstitutionKyc = (
+    institutionId: string,
+    decision: "APPROVED" | "REJECTED",
+    dueDate: string
+  ): boolean => {
+    const institution = institutions.find((item) => item.id === institutionId);
+    if (!institution || institution.kycStatus !== "PENDING") return false;
+
+    if (decision === "REJECTED") {
+      setInstitutions((previous) => previous.map((item) =>
+        item.id === institutionId ? { ...item, kycStatus: "REJECTED", status: "PENDING" } : item
+      ));
+      return true;
+    }
+
+    const pricing = platformRegistrationPricing[institution.type];
+    if (pricing.amount <= 0 || !dueDate || dueDate < new Date().toISOString().slice(0, 10)) return false;
+    if (platformRegistrationInvoices.some((invoice) => invoice.institutionId === institutionId)) return false;
+
+    const now = new Date();
+    const gstAmount = Math.round(pricing.amount * pricing.gstRate) / 100;
+    const invoice: PlatformRegistrationInvoice = {
+      id: `CAM-REG-INV-${String(platformRegistrationInvoices.length + 1).padStart(6, "0")}`,
+      institutionId,
+      issuedAt: now.toISOString().slice(0, 10),
+      dueDate,
+      baseAmount: pricing.amount,
+      gstRate: pricing.gstRate,
+      gstAmount,
+      amount: Math.round((pricing.amount + gstAmount) * 100) / 100,
+      status: "PENDING",
+    };
+    setInstitutions((previous) => previous.map((item) =>
+      item.id === institutionId ? { ...item, kycStatus: "APPROVED", status: "APPROVED" } : item
+    ));
+    setPlatformRegistrationInvoices((previous) => [invoice, ...previous]);
+    return true;
+  };
+
+  const markPlatformRegistrationInvoicePaid = (
+    invoiceId: string,
+    paymentReference?: string
+  ): boolean => {
+    const invoice = platformRegistrationInvoices.find((item) => item.id === invoiceId);
+    if (!invoice || invoice.status === "PAID") return false;
+    const institution = institutions.find((item) => item.id === invoice.institutionId);
+    if (!institution || institution.kycStatus !== "APPROVED") return false;
+    setPlatformRegistrationInvoices((previous) => previous.map((item) =>
+      item.id === invoiceId
+        ? {
+          ...item,
+          status: "PAID",
+          paidAt: new Date().toISOString().slice(0, 10),
+          paymentReference: paymentReference?.trim() || undefined,
+        }
+        : item
+    ));
+    setInstitutions((previous) => previous.map((item) =>
+      item.id === institution.id ? { ...item, status: "ACTIVE" } : item
+    ));
+    return true;
+  };
+
   const createPlatformSubscriptionInvoice = (
     institutionId: string,
     cadence: SubscriptionCadence,
@@ -342,6 +473,8 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
 
     const amount = platformSubscriptionPrices[institution.type][cadence];
     if (amount <= 0) return null;
+    const commissionRate = platformCommissionRates[institution.type][cadence];
+    const commissionAmount = Math.round(amount * commissionRate) / 100;
 
     const now = new Date();
     const period = getPlatformBillingPeriod(cadence, now);
@@ -360,7 +493,10 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
       periodEnd: period.end,
       issuedAt: now.toISOString().slice(0, 10),
       dueDate,
-      amount,
+      baseAmount: amount,
+      commissionRate,
+      commissionAmount,
+      amount: Math.round((amount + commissionAmount) * 100) / 100,
       status: "PENDING",
     };
     setPlatformSubscriptionInvoices((previous) => [invoice, ...previous]);
@@ -406,11 +542,20 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
       establishedYear: data.establishedYear || new Date().getFullYear(),
       city: data.city || "New Delhi",
       state: data.state || "Delhi",
+      fullAddress: data.fullAddress,
+      authorityName: data.authorityName,
+      authorityDesignation: data.authorityDesignation,
+      officialEmail: data.officialEmail,
+      officialPhone: data.officialPhone,
+      panNumber: data.panNumber,
+      gstNumber: data.gstNumber,
+      kycStatus: data.kycStatus || "PENDING",
+      kycDocumentNames: data.kycDocumentNames || [],
       logoUrl: data.logoUrl || (data.type === "COLLEGE"
         ? "https://images.unsplash.com/photo-1541339907198-e08756dedf3f?w=160&auto=format&fit=crop&q=80"
         : "https://images.unsplash.com/photo-1580582932707-520aed937b7b?w=160&auto=format&fit=crop&q=80"),
       managedBy: "CAMCONX Cloud Network",
-      status: "ACTIVE",
+      status: data.status || "PENDING",
       stats: {
         students: 0,
         faculty: 0,
@@ -457,7 +602,7 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
     newProgramOrClass: string
   ) => {
     const targetIns = institutions.find((i) => i.id === toInstitutionId);
-    if (!targetIns) return false;
+    if (!targetIns || targetIns.status !== "ACTIVE") return false;
 
     setStudents((prev) =>
       prev.map((s) => {
@@ -608,7 +753,9 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const advanceAdmissionStage = (inquiryId: string, nextStage: AdmissionInquiry["stage"]) => {
+  const advanceAdmissionStage = (inquiryId: string, nextStage: AdmissionInquiry["stage"]): boolean => {
+    if (nextStage === "ENROLLED" && currentInstitution.status !== "ACTIVE") return false;
+
     setAdmissions((prev) =>
       prev.map((adm) => {
         if (adm.id !== inquiryId) return adm;
@@ -628,6 +775,7 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
         return { ...adm, stage: nextStage };
       })
     );
+    return true;
   };
 
   const addAdmissionInquiry = (data: Partial<AdmissionInquiry>) => {
@@ -646,7 +794,9 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
     setAdmissions((prev) => [newInquiry, ...prev]);
   };
 
-  const enrollStudent = (studentData: Partial<StudentRecord>): StudentRecord => {
+  const enrollStudent = (studentData: Partial<StudentRecord>): StudentRecord | null => {
+    if (currentInstitution.status !== "ACTIVE") return null;
+
     const highestStudentNumber = students.reduce((highest, student) => {
       const match = /^CAM-STU-(\d+)$/.exec(student.id);
       return match ? Math.max(highest, Number(match[1])) : highest;
@@ -790,6 +940,34 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
     const loan = libraryLoans.find((item) => item.id === loanId);
     if (!loan) return null;
     return createLibraryFineInvoiceForLoan(loan, calculateLibraryFine(loan));
+  };
+
+  const addTransportRoute = (
+    data: Omit<TransportRoute, "id" | "allocatedStudents">
+  ): TransportRoute => {
+    const newRoute: TransportRoute = {
+      ...data,
+      id: `CAM-TRP-${String(transportRoutes.length + 1).padStart(6, "0")}`,
+      allocatedStudents: 0,
+    };
+    setTransportRoutes((prev) => [...prev, newRoute]);
+    return newRoute;
+  };
+
+  const updateTransportRouteStatus = (routeId: string, status: TransportRoute["status"]) => {
+    setTransportRoutes((prev) =>
+      prev.map((route) => (route.id === routeId ? { ...route, status } : route))
+    );
+  };
+
+  const adjustTransportRouteSeats = (routeId: string, delta: 1 | -1) => {
+    setTransportRoutes((prev) =>
+      prev.map((route) => {
+        if (route.id !== routeId) return route;
+        const nextSeats = Math.max(0, Math.min(route.capacity, route.allocatedStudents + delta));
+        return { ...route, allocatedStudents: nextSeats };
+      })
+    );
   };
 
   const borrowBook = (bookId: string, studentId: string): LibraryLoan | null => {
@@ -1167,10 +1345,13 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
     return generatedBills;
   };
 
-  const updateInstitutionModules = (modulesUpdate: Partial<Institution['modules']>) => {
+  const updateInstitutionModules = (
+    modulesUpdate: Partial<Institution['modules']>,
+    institutionId = currentInstitution.id
+  ) => {
     setInstitutions((prev) =>
       prev.map((ins) =>
-        ins.id === currentInstitution.id
+        ins.id === institutionId
           ? { ...ins, modules: { ...ins.modules, ...modulesUpdate } }
           : ins
       )
@@ -1948,6 +2129,9 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
         feeStructures,
         admissions,
         transportRoutes,
+        addTransportRoute,
+        updateTransportRouteStatus,
+        adjustTransportRouteSeats,
         hostelBlocks,
         hostelAllocations,
         allotHostelRoom,
@@ -1959,7 +2143,10 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
         placements,
         auditLogs,
         platformSubscriptionPrices,
+        platformCommissionRates,
+        platformRegistrationPricing,
         platformSubscriptionInvoices,
+        platformRegistrationInvoices,
         activeRole,
         activeStudentId,
         selectInstitution,
@@ -2018,6 +2205,10 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
         generateFeeBill,
         generateAllFeeBills,
         updatePlatformSubscriptionPrice,
+        updatePlatformCommissionRate,
+        updatePlatformRegistrationPricing,
+        reviewInstitutionKyc,
+        markPlatformRegistrationInvoicePaid,
         createPlatformSubscriptionInvoice,
         markPlatformSubscriptionInvoicePaid,
       }}

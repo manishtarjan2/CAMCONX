@@ -4,9 +4,7 @@ import React, { useState } from "react";
 import { usePlatform } from "@/context/platform-context";
 import {
   Globe,
-  LayoutTemplate,
   Palette,
-  Eye,
   CheckCircle2,
   ExternalLink,
   Laptop,
@@ -15,12 +13,7 @@ import {
   ArrowRight,
   School,
   Building2,
-  Award,
-  Users2,
-  PhoneCall,
-  MapPin,
   Calendar,
-  Share2,
 } from "lucide-react";
 import confetti from "canvas-confetti";
 
@@ -44,7 +37,14 @@ export function WebsiteEngineView() {
         spread: 60,
         origin: { y: 0.7 },
       });
-    } catch (e) {}
+    } catch {}
+  };
+
+  const handleSaveDraft = () => {
+    updateWebsiteContent(heroTitle, heroSubtitle, false);
+    setIsPublished(false);
+    setIsSavedAlert(true);
+    setTimeout(() => setIsSavedAlert(false), 3000);
   };
 
   const isCollege = currentInstitution.type === "COLLEGE";
@@ -100,6 +100,14 @@ export function WebsiteEngineView() {
               <Smartphone className="w-4 h-4" /> Mobile
             </button>
           </div>
+
+          <button
+            type="button"
+            onClick={handleSaveDraft}
+            className="px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 hover:text-white text-slate-300 font-medium text-xs transition"
+          >
+            Save Draft
+          </button>
 
           <button
             onClick={handleSaveAndPublish}

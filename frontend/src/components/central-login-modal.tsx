@@ -152,7 +152,7 @@ export function CentralLoginModal({
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-fadeIn">
       <div className={`relative w-full ${loginView === "FACILITIES" ? "max-w-4xl" : "max-w-lg"} bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl overflow-hidden text-slate-100`}>
         {/* Header */}
-        <div className="px-6 py-5 bg-gradient-to-r from-slate-900 via-indigo-950/40 to-slate-900 border-b border-slate-800 flex items-center justify-between">
+        <div className="px-6 py-5 bg-slate-950/60 border-b border-slate-800 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div className="p-2.5 rounded-xl bg-indigo-500/10 border border-indigo-500/20 text-indigo-400">
               <Lock className="w-5 h-5" />
@@ -251,54 +251,6 @@ export function CentralLoginModal({
                       </div>
                     </div>
                   </button>
-                </div>
-              </div>
-
-              {/* Facility Cluster Entrance Box */}
-              <div
-                onClick={() => {
-                  setLoginView("FACILITIES");
-                  if (role === "STUDENT" || role === "PARENT") {
-                    setRole("LIBRARIAN");
-                    setIdentifier("CAM-LIB-00000001");
-                    setPassword(getDemoPasswordForRole("LIBRARIAN"));
-                  }
-                  setLoginError(null);
-                }}
-                className={`cursor-pointer p-3.5 rounded-xl bg-gradient-to-r transition group flex items-center justify-between ${theme === "light"
-                  ? "from-white via-slate-50 to-indigo-50 border border-slate-200 hover:border-indigo-300"
-                  : "from-slate-950/90 via-slate-900 to-indigo-950/30 border border-slate-800 hover:border-indigo-500/50"
-                  }`}
-              >
-                <div className="flex items-center gap-3">
-                  <div className="p-2 rounded-lg bg-amber-500/10 text-amber-400 border border-amber-500/20 group-hover:scale-105 transition">
-                    <Layers className="w-4 h-4" />
-                  </div>
-                  <div>
-                    <div className="text-xs font-bold text-white flex items-center gap-1.5">
-                      Campus Staff & Facility Logins Cluster
-                      <span
-                        className={`text-[10px] px-1.5 py-0.2 rounded font-mono ${theme === "light"
-                          ? "bg-indigo-100 text-indigo-800"
-                          : "bg-indigo-500/20 text-indigo-300"
-                          }`}
-                      >
-                        6 Portals
-                      </span>
-                    </div>
-                    <div className="text-[11px] text-slate-400">
-                      Librarian, Transport Manager, Hostel Warden, Faculty & Campus Admin
-                    </div>
-                  </div>
-                </div>
-                <div
-                  className={`flex items-center gap-1 text-xs font-semibold pl-2 shrink-0 ${theme === "light"
-                    ? "text-indigo-700 group-hover:text-indigo-800"
-                    : "text-indigo-400 group-hover:text-indigo-300"
-                    }`}
-                >
-                  <span>Open Facilities</span>
-                  <ChevronRight className="w-4 h-4" />
                 </div>
               </div>
             </div>
@@ -461,6 +413,48 @@ export function CentralLoginModal({
               Log In to Workspace <ArrowRight className="w-3.5 h-3.5" />
             </button>
           </div>
+
+          {loginView === "MAIN" && (
+            <div className="pt-3 border-t border-slate-800">
+              <button
+                type="button"
+                onClick={() => {
+                  setLoginView("FACILITIES");
+                  if (role === "STUDENT" || role === "PARENT") {
+                    setRole("LIBRARIAN");
+                    setIdentifier("CAM-LIB-00000001");
+                    setPassword(getDemoPasswordForRole("LIBRARIAN"));
+                  }
+                  setLoginError(null);
+                }}
+                className={`w-full px-3.5 py-2 rounded-xl border transition flex items-center justify-between gap-2 text-xs ${theme === "light"
+                  ? "bg-slate-50 border-slate-200 hover:border-indigo-300 text-slate-700"
+                  : "bg-slate-950/70 border-slate-800 hover:border-indigo-500/40 text-slate-300"
+                  }`}
+              >
+                <span className="flex items-center gap-2 font-semibold truncate">
+                  <Layers className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                  <span>Staff &amp; Facility Logins</span>
+                  <span
+                    className={`px-1.5 py-0.5 rounded font-mono text-[10px] shrink-0 whitespace-nowrap ${theme === "light"
+                      ? "bg-indigo-100 text-indigo-800"
+                      : "bg-indigo-500/20 text-indigo-300"
+                      }`}
+                  >
+                    6 Portals
+                  </span>
+                </span>
+                <span
+                  className={`inline-flex items-center gap-1 font-semibold shrink-0 whitespace-nowrap ${theme === "light"
+                    ? "text-indigo-700"
+                    : "text-indigo-400"
+                    }`}
+                >
+                  Open <ChevronRight className="w-3.5 h-3.5" />
+                </span>
+              </button>
+            </div>
+          )}
         </form>
       </div>
     </div>

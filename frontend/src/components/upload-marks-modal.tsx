@@ -5,11 +5,7 @@ import { usePlatform } from "@/context/platform-context";
 import {
   X,
   FileSpreadsheet,
-  Award,
   Upload,
-  CheckCircle,
-  AlertCircle,
-  Sparkles,
 } from "lucide-react";
 import confetti from "canvas-confetti";
 
@@ -31,7 +27,6 @@ export function UploadMarksModal({ isOpen, onClose, onSuccess }: UploadMarksModa
 
   if (!isOpen) return null;
 
-  const currentStudent = campusStudents.find((s) => s.id === selectedStudentId) || campusStudents[0];
   const total = Number(internalMarks) + Number(examMarks);
 
   let predictedGrade = "C";
@@ -57,7 +52,7 @@ export function UploadMarksModal({ isOpen, onClose, onSuccess }: UploadMarksModa
       setIsSubmitting(false);
       try {
         confetti({ particleCount: 60, spread: 55, origin: { y: 0.6 } });
-      } catch (e) {}
+      } catch {}
 
       onClose();
       if (onSuccess) onSuccess();

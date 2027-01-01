@@ -1,22 +1,15 @@
 "use client";
 
-import React, { useState } from "react";
+import React from "react";
 import { usePlatform } from "@/context/platform-context";
 import {
   Users,
-  CalendarCheck,
   CreditCard,
   Bus,
-  Home,
   MessageSquare,
-  ShieldCheck,
   CheckCircle2,
-  Clock,
-  AlertTriangle,
-  ArrowRight,
   Phone,
   Mail,
-  FileText,
 } from "lucide-react";
 
 export function ParentPortalView({
@@ -26,7 +19,7 @@ export function ParentPortalView({
     tab: "PLATFORM" | "DASHBOARD" | "ACADEMICS" | "PASSPORT" | "FEES" | "OPERATIONS" | "ADVANCED" | "SETTINGS" | "WEBSITE"
   ) => void;
 }) {
-  const { currentInstitution, students, fees, activeStudentId, campusNotices } = usePlatform();
+  const { students, fees, activeStudentId, campusNotices } = usePlatform();
   const student = students.find((s) => s.id === activeStudentId) || students[0];
   const parentNotices = campusNotices.filter(
     (n) =>
@@ -45,38 +38,40 @@ export function ParentPortalView({
   return (
     <div className="space-y-6 animate-fadeIn">
       {/* Parent Banner */}
-      <div className="bg-gradient-to-r from-slate-900 via-indigo-950/60 to-slate-900 border border-slate-800 rounded-2xl p-6 relative overflow-hidden">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="flex items-center gap-4">
-            <div className="w-14 h-14 rounded-2xl bg-indigo-600/20 border border-indigo-500/40 text-indigo-400 flex items-center justify-center font-bold text-xl shadow-lg">
-              <Users className="w-8 h-8" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2 mb-1">
-                <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-indigo-500/10 text-indigo-400 border border-indigo-500/20">
-                  Parent & Guardian Portal
-                </span>
-                <span className="text-xs text-slate-400">
-                  Ward: <strong className="text-white">{student.fullName}</strong> ({student.currentProgramOrClass})
-                </span>
+      <div className="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden shadow-sm">
+        <div className="h-1 w-full bg-gradient-to-r from-indigo-500 via-sky-500 to-emerald-500" />
+        <div className="p-6">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div className="flex items-center gap-4">
+              <div className="w-14 h-14 rounded-2xl bg-indigo-500/15 border border-indigo-500/30 text-indigo-400 flex items-center justify-center font-bold text-xl shadow-sm">
+                <Users className="w-8 h-8" />
               </div>
-              <h1 className="text-2xl font-black text-white tracking-tight">
-                Guardian Oversight & Family Desk
-              </h1>
-              <p className="text-xs text-slate-300 mt-0.5">
-                Real-time tracking of attendance, live transport tracking, academic report cards, and instant fee clearances.
-              </p>
+              <div>
+                <div className="flex items-center gap-2 mb-1">
+                  <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-indigo-500/10 text-indigo-400 border border-indigo-500/20">
+                    Parent & Guardian Portal
+                  </span>
+                  <span className="text-xs text-slate-400">
+                    Ward: <strong className="text-white">{student.fullName}</strong> ({student.currentProgramOrClass})
+                  </span>
+                </div>
+                <h1 className="text-2xl font-black text-white tracking-tight">
+                  Guardian Oversight & Family Desk
+                </h1>
+                <p className="text-xs text-slate-400 mt-0.5">
+                  Real-time tracking of attendance, live transport tracking, academic report cards, and instant fee clearances.
+                </p>
+              </div>
             </div>
-          </div>
 
-          <button
-            onClick={() => onNavigateTab("FEES")}
-            className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-semibold text-xs flex items-center gap-2 shadow-lg shadow-emerald-600/30 transition self-start md:self-auto"
-          >
-            <CreditCard className="w-4 h-4" />
-            Pay School Fees Online
-          </button>
-        </div>
+            <button
+              onClick={() => onNavigateTab("FEES")}
+              className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-semibold text-xs flex items-center gap-2 shadow-lg shadow-emerald-600/30 transition self-start md:self-auto"
+            >
+              <CreditCard className="w-4 h-4" />
+              Pay School Fees Online
+            </button>
+          </div>
 
         {/* Ward Quick Status Strip */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-6 pt-5 border-t border-slate-800/80">
@@ -108,6 +103,7 @@ export function ParentPortalView({
             </div>
             <div className="text-[10px] text-slate-500 mt-0.5">{student.feeStatus}</div>
           </div>
+        </div>
         </div>
       </div>
 

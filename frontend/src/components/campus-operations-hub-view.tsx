@@ -7,40 +7,70 @@ import {
   Bus,
   Home,
   CheckCircle2,
-  Clock,
   ArrowRight,
-  Filter,
   Plus,
   MapPin,
-  Phone,
-  Shield,
   Users,
-  Navigation,
+  Search,
 } from "lucide-react";
 import confetti from "canvas-confetti";
-import type { AdmissionInquiry } from "@/types/campus";
+import type { AdmissionInquiry, TransportRoute } from "@/types/campus";
 import { StudentAdmissionModal } from "./student-admission-modal";
 
 export function CampusOperationsHubView() {
   const {
     currentInstitution,
+    currentUser,
     admissions,
     advanceAdmissionStage,
     addAdmissionInquiry,
     transportRoutes,
+    addTransportRoute,
+    updateTransportRouteStatus,
+    adjustTransportRouteSeats,
     hostelBlocks,
   } = usePlatform();
 
-  const [activeSubTab, setActiveSubTab] = useState<"ADMISSIONS" | "TRANSPORT" | "HOSTEL">(
-    "ADMISSIONS"
+  const isTransportManager = currentUser?.role === "TRANSPORT_MANAGER";
+  const [selectedSubTab, setSelectedSubTab] = useState<"ADMISSIONS" | "TRANSPORT" | "HOSTEL">(
+    () => (isTransportManager ? "TRANSPORT" : "ADMISSIONS")
   );
+  const activeSubTab = isTransportManager ? "TRANSPORT" : selectedSubTab;
+
+  const [admissionStageFilter, setAdmissionStageFilter] = useState<"ALL" | AdmissionInquiry["stage"]>("ALL");
+  const [transportSearch, setTransportSearch] = useState("");
   const [isNewApplicantModalOpen, setIsNewApplicantModalOpen] = useState(false);
   const [isDirectAdmissionOpen, setIsDirectAdmissionOpen] = useState(false);
+  const [isAddRouteOpen, setIsAddRouteOpen] = useState(false);
   const [newApplicantName, setNewApplicantName] = useState("");
   const [newApplicantClass, setNewApplicantClass] = useState("");
   const [newApplicantPhone, setNewApplicantPhone] = useState("");
 
-  const campusAdmissions = admissions.filter((a) => a.institutionId === currentInstitution.id);
+  // Add Route form state
+  const [routeNumber, setRouteNumber] = useState("");
+  const [routeName, setRouteName] = useState("");
+  const [vehicleNo, setVehicleNo] = useState("");
+  const [driverName, setDriverName] = useState("");
+  const [driverContact, setDriverContact] = useState("+91 98100 ");
+  const [routeCapacity, setRouteCapacity] = useState("45");
+  const [routeStopsText, setRouteStopsText] = useState("Main Gate, Metro Station, Central Plaza");
+
+  const campusAdmissions = admissions.filter(
+    (a) =>
+      a.institutionId === currentInstitution.id &&
+      (admissionStageFilter === "ALL" || a.stage === admissionStageFilter)
+  );
+  const filteredRoutes = transportRoutes.filter((route) => {
+    const q = transportSearch.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      route.routeNumber.toLowerCase().includes(q) ||
+      route.routeName.toLowerCase().includes(q) ||
+      route.vehicleNo.toLowerCase().includes(q) ||
+      route.driverName.toLowerCase().includes(q) ||
+      route.stops.some((stop) => stop.toLowerCase().includes(q))
+    );
+  });
 
   const handleCreateApplicant = () => {
     if (!newApplicantName) return;
@@ -55,88 +85,145 @@ export function CampusOperationsHubView() {
     setIsNewApplicantModalOpen(false);
     try {
       confetti({ particleCount: 50, spread: 50, origin: { y: 0.6 } });
-    } catch (e) {}
+    } catch {}
+  };
+
+  const handleCreateRoute = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!routeNumber.trim() || !routeName.trim()) return;
+    addTransportRoute({
+      routeNumber: routeNumber.trim(),
+      routeName: routeName.trim(),
+      vehicleNo: vehicleNo.trim() || "DL-01-CX-4402",
+      driverName: driverName.trim() || "Assigned Fleet Captain",
+      driverContact: driverContact.trim() || "+91 98100 11223",
+      capacity: Math.max(10, Number(routeCapacity) || 45),
+      status: "At Campus",
+      stops: routeStopsText
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean),
+    });
+    setIsAddRouteOpen(false);
+    setRouteNumber("");
+    setRouteName("");
+    setVehicleNo("");
+    setDriverName("");
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {/* Hub Header */}
-      <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2 mb-1">
-            <span className="px-2.5 py-0.5 rounded-full bg-sky-500/10 text-sky-400 border border-sky-500/20 text-xs font-mono font-medium">
-              CAMPUS EXPANSION & LOGISTICS
-            </span>
-            <span className="text-xs text-slate-400">
-              Active: <strong className="text-white">{currentInstitution.name}</strong>
-            </span>
+      <div className="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden shadow-sm">
+        <div className="h-1 w-full bg-gradient-to-r from-sky-500 via-indigo-500 to-emerald-500" />
+        <div className="p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div>
+            <div className="flex items-center gap-2 mb-1">
+              <span className="px-2.5 py-0.5 rounded-full bg-sky-500/10 text-sky-400 border border-sky-500/20 text-xs font-mono font-medium">
+                {isTransportManager ? "🚌 FLEET & TRANSPORT CONSOLE" : "CAMPUS EXPANSION & LOGISTICS"}
+              </span>
+              <span className="text-xs text-slate-400">
+                Active: <strong className="text-white">{currentInstitution.name}</strong>
+              </span>
+            </div>
+            <h1 className="text-xl sm:text-2xl font-bold text-white tracking-tight">
+              {isTransportManager
+                ? "Fleet Transport, Bus Routes & Seat Allocation"
+                : "Admissions Pipeline, Fleet Transport & Resident Hostels"}
+            </h1>
+            <p className="text-xs text-slate-400 mt-1">
+              {isTransportManager
+                ? "Add bus routes, toggle live transit status, inspect pickup stops, and allocate student seats."
+                : "End-to-end applicant funnel with stage transitions, live fleet route capacities, and residential hostel allocations."}
+            </p>
           </div>
-          <h1 className="text-2xl font-bold text-white tracking-tight">
-            Admissions Pipeline, Fleet Transport & Resident Hostels
-          </h1>
-          <p className="text-xs text-slate-400 mt-1">
-            End-to-end applicant funnel with stage transitions, live fleet route capacities, and residential hostel allocations.
-          </p>
-        </div>
 
-        {/* Sub-tab Switcher */}
-        <div className="flex items-center bg-slate-950 p-1 rounded-xl border border-slate-800">
-          <button
-            onClick={() => setActiveSubTab("ADMISSIONS")}
-            className={`px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 transition ${
-              activeSubTab === "ADMISSIONS"
-                ? "bg-indigo-600 text-white shadow"
-                : "text-slate-400 hover:text-white"
-            }`}
-          >
-            <UserPlus className="w-3.5 h-3.5" /> Admissions Funnel
-          </button>
-          <button
-            onClick={() => setActiveSubTab("TRANSPORT")}
-            className={`px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 transition ${
-              activeSubTab === "TRANSPORT"
-                ? "bg-indigo-600 text-white shadow"
-                : "text-slate-400 hover:text-white"
-            }`}
-          >
-            <Bus className="w-3.5 h-3.5" /> Fleet & Transport
-          </button>
-          <button
-            onClick={() => setActiveSubTab("HOSTEL")}
-            className={`px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 transition ${
-              activeSubTab === "HOSTEL"
-                ? "bg-indigo-600 text-white shadow"
-                : "text-slate-400 hover:text-white"
-            }`}
-          >
-            <Home className="w-3.5 h-3.5" /> Hostel Residencies
-          </button>
+          {isTransportManager ? (
+            <button
+              type="button"
+              onClick={() => setIsAddRouteOpen(true)}
+              className="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-semibold text-xs flex items-center gap-1.5 shadow shrink-0 self-start md:self-auto"
+            >
+              <Plus className="w-4 h-4" /> Add Bus Route
+            </button>
+          ) : (
+            <div className="inline-flex items-center bg-slate-950 p-1 rounded-xl border border-slate-800 gap-1 shrink-0">
+              <button
+                onClick={() => setSelectedSubTab("ADMISSIONS")}
+                className={`px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 transition ${
+                  activeSubTab === "ADMISSIONS"
+                    ? "bg-indigo-600 text-white shadow"
+                    : "text-slate-400 hover:text-white"
+                }`}
+              >
+                <UserPlus className="w-3.5 h-3.5" /> Admissions Funnel
+              </button>
+              <button
+                onClick={() => setSelectedSubTab("TRANSPORT")}
+                className={`px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 transition ${
+                  activeSubTab === "TRANSPORT"
+                    ? "bg-indigo-600 text-white shadow"
+                    : "text-slate-400 hover:text-white"
+                }`}
+              >
+                <Bus className="w-3.5 h-3.5" /> Fleet &amp; Transport
+              </button>
+              <button
+                onClick={() => setSelectedSubTab("HOSTEL")}
+                className={`px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 transition ${
+                  activeSubTab === "HOSTEL"
+                    ? "bg-indigo-600 text-white shadow"
+                    : "text-slate-400 hover:text-white"
+                }`}
+              >
+                <Home className="w-3.5 h-3.5" /> Hostel Residencies
+              </button>
+            </div>
+          )}
         </div>
       </div>
 
       {/* ADMISSIONS PIPELINE */}
       {activeSubTab === "ADMISSIONS" && (
         <div className="space-y-4">
-          <div className="flex items-center justify-between bg-slate-900 border border-slate-800 p-4 rounded-xl">
-            <div>
-              <h3 className="font-bold text-white text-sm">Active 2026-27 Enrollment Funnel</h3>
-              <p className="text-xs text-slate-400">
-                Inquiry → Document Verification → Entrance Assessment → Offer Letter → Enrolled
-              </p>
+          <div className="bg-slate-900 border border-slate-800 p-4 rounded-xl space-y-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h3 className="font-bold text-white text-sm">Active 2026-27 Enrollment Funnel</h3>
+                <p className="text-xs text-slate-400">
+                  Inquiry → Document Verification → Entrance Assessment → Offer Letter → Enrolled
+                </p>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  onClick={() => setIsDirectAdmissionOpen(true)}
+                  className="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5 transition shadow"
+                >
+                  <UserPlus className="w-3.5 h-3.5" /> Direct Enroll Student
+                </button>
+                <button
+                  onClick={() => setIsNewApplicantModalOpen(true)}
+                  className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium flex items-center gap-1.5 transition shadow"
+                >
+                  <Plus className="w-3.5 h-3.5" /> New Applicant
+                </button>
+              </div>
             </div>
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => setIsDirectAdmissionOpen(true)}
-                className="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5 transition shadow-lg shadow-emerald-600/30"
-              >
-                <UserPlus className="w-3.5 h-3.5" /> Direct Enroll Student
-              </button>
-              <button
-                onClick={() => setIsNewApplicantModalOpen(true)}
-                className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium flex items-center gap-1.5 transition shadow"
-              >
-                <Plus className="w-3.5 h-3.5" /> New Applicant
-              </button>
+            <div className="flex items-center gap-1.5 flex-wrap pt-2 border-t border-slate-800/70">
+              {(["ALL", "INQUIRY", "DOCUMENT_VERIFIED", "ENTRANCE_TEST", "OFFERED", "ENROLLED"] as const).map((stage) => (
+                <button
+                  key={stage}
+                  type="button"
+                  onClick={() => setAdmissionStageFilter(stage)}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition ${
+                    admissionStageFilter === stage
+                      ? "bg-indigo-600 text-white"
+                      : "bg-slate-950 text-slate-400 border border-slate-800 hover:text-white"
+                  }`}
+                >
+                  {stage === "ALL" ? "All Stages" : stage.replace("_", " ")}
+                </button>
+              ))}
             </div>
           </div>
 
@@ -188,13 +275,18 @@ export function CampusOperationsHubView() {
                           };
                           const next = nextStages[adm.stage];
                           if (!next) return;
-                          advanceAdmissionStage(adm.id, next);
+                          const advanced = advanceAdmissionStage(adm.id, next);
+                          if (!advanced) return;
                           if (next === "ENROLLED") {
                             try {
                               confetti({ particleCount: 90, spread: 75, origin: { y: 0.6 } });
-                            } catch (e) {}
+                            } catch {}
                           }
                         }}
+                        disabled={adm.stage === "OFFERED" && currentInstitution.status !== "ACTIVE"}
+                        title={adm.stage === "OFFERED" && currentInstitution.status !== "ACTIVE"
+                          ? "KYC approval and registration invoice payment are required before enrollment."
+                          : undefined}
                         className={`px-3 py-1.5 rounded-lg font-bold text-xs flex items-center gap-1.5 transition shadow ${
                           adm.stage === "OFFERED"
                             ? "bg-emerald-600 hover:bg-emerald-500 text-white shadow-emerald-600/30"
@@ -210,6 +302,11 @@ export function CampusOperationsHubView() {
                     )}
                   </div>
                 </div>
+                {adm.stage === "OFFERED" && currentInstitution.status !== "ACTIVE" && (
+                  <p className="mt-2 text-[10px] text-amber-300">
+                    Enrollment unlocks after platform KYC approval and registration payment.
+                  </p>
+                )}
               </div>
             ))}
           </div>
@@ -219,13 +316,35 @@ export function CampusOperationsHubView() {
       {/* TRANSPORT ROUTES */}
       {activeSubTab === "TRANSPORT" && (
         <div className="space-y-4">
+          <div className="bg-slate-900 border border-slate-800 p-4 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="relative flex-1">
+              <Search className="w-4 h-4 absolute left-3 top-2.5 text-slate-500" />
+              <input
+                type="text"
+                value={transportSearch}
+                onChange={(e) => setTransportSearch(e.target.value)}
+                placeholder="Search route number, vehicle plate, driver, or pickup stop..."
+                className="w-full pl-9 pr-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-white text-xs"
+              />
+            </div>
+            {!isTransportManager && (
+              <button
+                type="button"
+                onClick={() => setIsAddRouteOpen(true)}
+                className="px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-semibold text-xs flex items-center gap-1.5 shrink-0"
+              >
+                <Plus className="w-3.5 h-3.5" /> Add Bus Route
+              </button>
+            )}
+          </div>
+
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {transportRoutes.map((route) => (
+            {filteredRoutes.map((route) => (
               <div
                 key={route.id}
                 className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4 shadow-sm"
               >
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <div className="p-2 rounded-xl bg-sky-500/10 text-sky-400">
                       <Bus className="w-5 h-5" />
@@ -235,15 +354,24 @@ export function CampusOperationsHubView() {
                       <div className="text-xs text-slate-400">{route.routeName}</div>
                     </div>
                   </div>
-                  <span
-                    className={`px-2.5 py-0.5 rounded-full text-xs font-semibold ${
+                  <select
+                    aria-label={`Status for ${route.routeNumber}`}
+                    value={route.status}
+                    onChange={(e) =>
+                      updateTransportRouteStatus(route.id, e.target.value as TransportRoute["status"])
+                    }
+                    className={`px-2.5 py-1 rounded-lg text-xs font-semibold border bg-slate-950 ${
                       route.status === "On Route"
-                        ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20"
-                        : "bg-slate-800 text-slate-300"
+                        ? "text-emerald-400 border-emerald-500/30"
+                        : route.status === "Maintenance"
+                          ? "text-rose-400 border-rose-500/30"
+                          : "text-slate-300 border-slate-800"
                     }`}
                   >
-                    ● {route.status}
-                  </span>
+                    <option value="On Route">● On Route</option>
+                    <option value="At Campus">● At Campus</option>
+                    <option value="Maintenance">● Maintenance</option>
+                  </select>
                 </div>
 
                 <div className="grid grid-cols-2 gap-2 text-xs py-2 border-y border-slate-800/80">
@@ -280,6 +408,31 @@ export function CampusOperationsHubView() {
                         {stop}
                       </span>
                     ))}
+                  </div>
+                </div>
+
+                <div className="pt-2 border-t border-slate-800/80 flex items-center justify-between gap-2 text-xs">
+                  <span className="text-[11px] text-slate-400 flex items-center gap-1">
+                    <Users className="w-3.5 h-3.5 text-indigo-400" />
+                    Seat Allocation
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      disabled={route.allocatedStudents <= 0}
+                      onClick={() => adjustTransportRouteSeats(route.id, -1)}
+                      className="px-2.5 py-1 rounded-lg bg-slate-950 border border-slate-800 text-slate-300 hover:text-white disabled:opacity-40 font-semibold"
+                    >
+                      -1 Free
+                    </button>
+                    <button
+                      type="button"
+                      disabled={route.allocatedStudents >= route.capacity}
+                      onClick={() => adjustTransportRouteSeats(route.id, 1)}
+                      className="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white disabled:opacity-40 font-semibold"
+                    >
+                      +1 Assign Student
+                    </button>
                   </div>
                 </div>
               </div>
@@ -412,6 +565,118 @@ export function CampusOperationsHubView() {
                 Add to Inquiry Funnel
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Add Bus Route Modal */}
+      {isAddRouteOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
+          <div className="w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl overflow-hidden text-slate-100">
+            <div className="px-6 py-4 bg-slate-950/80 border-b border-slate-800 flex items-center justify-between">
+              <div className="flex items-center gap-2 text-sky-400 font-bold text-sm">
+                <Bus className="w-4 h-4" /> Add New Fleet Route
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsAddRouteOpen(false)}
+                className="text-slate-400 hover:text-white"
+              >
+                ✕
+              </button>
+            </div>
+            <form onSubmit={handleCreateRoute} className="p-6 space-y-3 text-xs">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-slate-400 mb-1">Route Number *</label>
+                  <input
+                    required
+                    type="text"
+                    value={routeNumber}
+                    onChange={(e) => setRouteNumber(e.target.value)}
+                    placeholder="e.g. Route R-14"
+                    className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-slate-400 mb-1">Vehicle Number</label>
+                  <input
+                    type="text"
+                    value={vehicleNo}
+                    onChange={(e) => setVehicleNo(e.target.value)}
+                    placeholder="DL-01-CX-4402"
+                    className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 text-white font-mono"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="block text-slate-400 mb-1">Route Name / Corridor *</label>
+                <input
+                  required
+                  type="text"
+                  value={routeName}
+                  onChange={(e) => setRouteName(e.target.value)}
+                  placeholder="e.g. South Campus — Rohini Express"
+                  className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 text-white"
+                />
+              </div>
+              <div className="grid grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-slate-400 mb-1">Driver Name</label>
+                  <input
+                    type="text"
+                    value={driverName}
+                    onChange={(e) => setDriverName(e.target.value)}
+                    placeholder="Ramesh Kumar"
+                    className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-slate-400 mb-1">Phone</label>
+                  <input
+                    type="tel"
+                    value={driverContact}
+                    onChange={(e) => setDriverContact(e.target.value)}
+                    className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 text-white font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block text-slate-400 mb-1">Seats</label>
+                  <input
+                    type="number"
+                    min="10"
+                    max="90"
+                    value={routeCapacity}
+                    onChange={(e) => setRouteCapacity(e.target.value)}
+                    className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 text-white font-mono"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="block text-slate-400 mb-1">Pickup Stops (comma separated)</label>
+                <input
+                  type="text"
+                  value={routeStopsText}
+                  onChange={(e) => setRouteStopsText(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 text-white"
+                />
+              </div>
+              <div className="pt-3 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setIsAddRouteOpen(false)}
+                  className="px-4 py-2 rounded-lg text-slate-400 hover:text-white"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-semibold"
+                >
+                  Save Route
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

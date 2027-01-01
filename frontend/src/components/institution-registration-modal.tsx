@@ -13,9 +13,7 @@ import {
   FileCheck2,
   Layers,
   Globe,
-  Sliders,
   Users,
-  Lock,
 } from "lucide-react";
 import confetti from "canvas-confetti";
 
@@ -42,13 +40,9 @@ const COLLEGE_REQUIRED_DOCUMENTS = [
 export function InstitutionRegistrationModal({
   isOpen,
   onClose,
-  onNavigateToCustomizer,
-  onOpenLogin,
 }: {
   isOpen: boolean;
   onClose: () => void;
-  onNavigateToCustomizer?: () => void;
-  onOpenLogin?: (adminIdentifier?: string) => void;
 }) {
   const { registerInstitution, updateInstitutionModules } = usePlatform();
   const [step, setStep] = useState(1);
@@ -64,6 +58,9 @@ export function InstitutionRegistrationModal({
     officialPhone: "",
     authorityName: "",
     authorityDesignation: "",
+    fullAddress: "",
+    gstNumber: "",
+    panNumber: "",
   });
   const [registrationDocuments, setRegistrationDocuments] = useState<Record<string, File | null>>({});
   const [documentError, setDocumentError] = useState("");
@@ -87,7 +84,26 @@ export function InstitutionRegistrationModal({
     : COLLEGE_REQUIRED_DOCUMENTS;
 
   const handleNext = () => {
+    if (step === 1 && (!formData.name.trim() || !formData.boardOrAffiliation.trim())) {
+      setDocumentError("Enter the institution name and board / affiliation before continuing.");
+      return;
+    }
+    if (step === 1) setDocumentError("");
+
     if (step === 2) {
+      const missingDetails = [
+        formData.city,
+        formData.state,
+        formData.fullAddress,
+        formData.authorityName,
+        formData.authorityDesignation,
+        formData.officialEmail,
+        formData.officialPhone,
+      ].some((value) => !value.trim());
+      if (missingDetails) {
+        setDocumentError("Complete the campus address and authorized administrator contact details.");
+        return;
+      }
       const missingDocuments = requiredDocuments.filter(
         (document) => !registrationDocuments[document.key]
       );
@@ -112,6 +128,17 @@ export function InstitutionRegistrationModal({
         establishedYear: Number(formData.establishedYear) || 2022,
         city: formData.city || "New Delhi",
         state: formData.state || "Delhi",
+        fullAddress: formData.fullAddress.trim(),
+        authorityName: formData.authorityName.trim(),
+        authorityDesignation: formData.authorityDesignation.trim(),
+        officialEmail: formData.officialEmail.trim(),
+        officialPhone: formData.officialPhone.trim(),
+        gstNumber: formData.gstNumber.trim().toUpperCase() || undefined,
+        panNumber: formData.panNumber.trim().toUpperCase() || undefined,
+        kycStatus: "PENDING",
+        kycDocumentNames: requiredDocuments.map((document) =>
+          `${document.label}: ${registrationDocuments[document.key]?.name || ""}`
+        ),
         logoUrl: formData.logoUrl.trim() || undefined,
       });
 
@@ -123,7 +150,7 @@ export function InstitutionRegistrationModal({
         feeCollectionGateway: initialModuleChoices.feeCollectionGateway,
         collegePlacementCell: formData.type === "COLLEGE" && initialModuleChoices.collegePlacementCell,
         admissionsFunnel: initialModuleChoices.admissionsFunnel,
-      });
+      }, newCampus.id);
 
       setCreatedIns(newCampus);
       setStep(4);
@@ -142,7 +169,7 @@ export function InstitutionRegistrationModal({
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-fadeIn">
       <div className="relative w-full max-w-2xl bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl overflow-hidden text-slate-100">
         {/* Header */}
-        <div className="px-6 py-5 bg-gradient-to-r from-slate-900 via-indigo-950/40 to-slate-900 border-b border-slate-800 flex items-center justify-between">
+        <div className="px-6 py-5 bg-slate-950/60 border-b border-slate-800 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div className="p-2.5 rounded-xl bg-indigo-500/10 border border-indigo-500/20 text-indigo-400">
               <Building2 className="w-6 h-6" />
@@ -269,6 +296,9 @@ export function InstitutionRegistrationModal({
                   className="w-full px-3.5 py-2.5 rounded-xl bg-slate-800/70 border border-slate-700 text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 text-sm"
                 />
               </div>
+              {documentError && (
+                <p role="alert" className="text-xs text-rose-300">{documentError}</p>
+              )}
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
@@ -344,6 +374,20 @@ export function InstitutionRegistrationModal({
                 </div>
               </div>
 
+              <div>
+                <label className="text-xs font-semibold text-slate-300 block mb-1.5">
+                  Registered campus address *
+                </label>
+                <textarea
+                  required
+                  rows={2}
+                  value={formData.fullAddress}
+                  onChange={(e) => setFormData({ ...formData, fullAddress: e.target.value })}
+                  placeholder="Street, locality, city, state, postal code"
+                  className="w-full px-3 py-2 rounded-lg bg-slate-800 border border-slate-700 text-sm text-white focus:outline-none focus:border-indigo-500"
+                />
+              </div>
+
               <div className="p-4 rounded-xl bg-slate-800/40 border border-slate-800 space-y-3">
                 <h4 className="text-xs font-bold uppercase tracking-wider text-indigo-400 flex items-center gap-2">
                   <ShieldCheck className="w-4 h-4" /> Authority & Campus Administrator
@@ -401,6 +445,28 @@ export function InstitutionRegistrationModal({
                       onChange={(e) =>
                         setFormData({ ...formData, officialPhone: e.target.value })
                       }
+                      className="w-full px-3 py-2 rounded-lg bg-slate-800 border border-slate-700 text-sm text-white focus:outline-none focus:border-indigo-500"
+                    />
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="text-xs text-slate-400 block mb-1">GSTIN (optional)</label>
+                    <input
+                      type="text"
+                      value={formData.gstNumber}
+                      onChange={(e) => setFormData({ ...formData, gstNumber: e.target.value })}
+                      placeholder="15-character GSTIN"
+                      className="w-full px-3 py-2 rounded-lg bg-slate-800 border border-slate-700 text-sm text-white focus:outline-none focus:border-indigo-500"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-xs text-slate-400 block mb-1">Organization PAN (optional)</label>
+                    <input
+                      type="text"
+                      value={formData.panNumber}
+                      onChange={(e) => setFormData({ ...formData, panNumber: e.target.value })}
+                      placeholder="10-character PAN"
                       className="w-full px-3 py-2 rounded-lg bg-slate-800 border border-slate-700 text-sm text-white focus:outline-none focus:border-indigo-500"
                     />
                   </div>
@@ -608,13 +674,13 @@ export function InstitutionRegistrationModal({
 
           {step === 4 && createdIns && (
             <div className="text-center py-6 space-y-4">
-              <div className="w-16 h-16 rounded-full bg-emerald-500/20 border border-emerald-500 text-emerald-400 flex items-center justify-center mx-auto text-2xl font-bold">
-                ✓
+              <div className="w-16 h-16 rounded-full bg-amber-500/20 border border-amber-500 text-amber-300 flex items-center justify-center mx-auto text-2xl font-bold">
+                …
               </div>
               <div>
-                <h3 className="text-xl font-bold text-white">Campus Successfully Provisioned!</h3>
+                <h3 className="text-xl font-bold text-white">Registration submitted for KYC review</h3>
                 <p className="text-xs text-slate-400 mt-1 max-w-md mx-auto">
-                  Your tenant has been generated and isolated on the CAMCONX Multi-Tenant Network.
+                  Your institution profile is saved. CAMCONX will review the selected documents, then issue the GST-inclusive registration fee invoice. Student enrollment unlocks after KYC approval and payment.
                 </p>
               </div>
 
@@ -638,8 +704,8 @@ export function InstitutionRegistrationModal({
                       <span className="text-[10px] px-2 py-0.5 rounded-full bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 font-mono font-bold uppercase">
                         {createdIns.type} CAMPUS
                       </span>
-                      <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-semibold">
-                        LIVE & PROVISIONED
+                      <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-300 border border-amber-500/20 font-semibold">
+                        KYC REVIEW PENDING
                       </span>
                     </div>
                     <h4 className="text-base font-bold text-white tracking-tight truncate">
@@ -662,10 +728,6 @@ export function InstitutionRegistrationModal({
                     <span className="font-mono text-indigo-400 font-bold">{createdIns.id}</span>
                   </div>
                   <div className="flex justify-between items-center py-1 border-b border-slate-800/80">
-                    <span className="text-slate-400">Tenant Security Key:</span>
-                    <span className="font-mono text-emerald-400">{createdIns.tenantId}</span>
-                  </div>
-                  <div className="flex justify-between items-center py-1 border-b border-slate-800/80">
                     <span className="text-slate-400">Custom Subdomain Portal:</span>
                     <span className="font-mono text-sky-400">{createdIns.subdomain}</span>
                   </div>
@@ -677,58 +739,17 @@ export function InstitutionRegistrationModal({
                   </div>
                 </div>
 
-                {/* Highlighted 'Managed by CAMCONX' Badge */}
-                <div className="p-3 rounded-xl bg-gradient-to-r from-indigo-950/60 via-slate-900 to-sky-950/60 border border-indigo-500/30 flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <div className="w-6 h-6 rounded-lg bg-indigo-600 flex items-center justify-center font-black text-white text-[11px] shadow">
-                      CX
-                    </div>
-                    <div>
-                      <div className="text-[11px] font-bold text-white flex items-center gap-1.5">
-                        Managed by CAMCONX
-                        <span className="text-[9px] px-1.5 py-0.2 rounded bg-emerald-500/20 text-emerald-400 font-mono">
-                          CLOUD OS v2.4
-                        </span>
-                      </div>
-                      <div className="text-[10px] text-slate-400">
-                        Multi-tenant security, continuous compliance & automated backups
-                      </div>
-                    </div>
-                  </div>
-                  <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
+                <div className="rounded-xl border border-amber-500/20 bg-amber-500/5 p-3 text-left text-xs text-amber-200">
+                  CAM-ID and tenant workspace are reserved for this registration. Campus access and student enrollment remain locked until KYC approval and registration invoice payment.
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
-                <button
-                  onClick={() => {
-                    onClose();
-                    if (onOpenLogin) {
-                      onOpenLogin(formData.officialEmail || "admin@" + (createdIns.subdomain || "camconx.me"));
-                    }
-                  }}
-                  className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-semibold text-xs transition shadow-lg shadow-emerald-600/30 flex items-center gap-1.5"
-                >
-                  <Lock className="w-3.5 h-3.5" />
-                  Log In to Campus
-                </button>
+                <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
                 <button
                   onClick={onClose}
-                  className="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-medium text-xs border border-slate-700 transition"
+                    className="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-medium text-xs border border-slate-700 transition"
                 >
-                  Enter Campus Dashboard
-                </button>
-                <button
-                  onClick={() => {
-                    onClose();
-                    if (onNavigateToCustomizer) {
-                      onNavigateToCustomizer();
-                    }
-                  }}
-                  className="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-medium text-xs transition shadow-lg shadow-indigo-600/30 flex items-center gap-1.5"
-                >
-                  <Sliders className="w-4 h-4" />
-                  Customize Features
+                    Close
                 </button>
               </div>
             </div>
@@ -752,7 +773,7 @@ export function InstitutionRegistrationModal({
               onClick={handleNext}
               className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-medium text-xs flex items-center gap-2 transition shadow-lg shadow-indigo-600/30"
             >
-              {step === 3 ? "Complete Registration & Deploy" : "Continue"}
+              {step === 3 ? "Submit for KYC Review" : "Continue"}
               <ArrowRight className="w-3.5 h-3.5" />
             </button>
           </div>
