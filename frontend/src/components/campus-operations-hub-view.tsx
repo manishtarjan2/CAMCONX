@@ -112,26 +112,31 @@ export function CampusOperationsHubView() {
   };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-3 sm:space-y-5">
       {/* Hub Header */}
       <div className="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden shadow-sm">
         <div className="h-1 w-full bg-gradient-to-r from-sky-500 via-indigo-500 to-emerald-500" />
-        <div className="p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div>
-            <div className="flex items-center gap-2 mb-1">
-              <span className="px-2.5 py-0.5 rounded-full bg-sky-500/10 text-sky-400 border border-sky-500/20 text-xs font-mono font-medium">
-                {isTransportManager ? "🚌 FLEET & TRANSPORT CONSOLE" : "CAMPUS EXPANSION & LOGISTICS"}
+        <div className="flex flex-col justify-between gap-3 p-3 sm:gap-4 sm:p-5 md:flex-row md:items-center">
+          <div className="min-w-0">
+            <div className="mb-1.5 flex flex-col items-start gap-1.5 sm:mb-1 sm:flex-row sm:items-center sm:gap-2">
+              <span className="rounded-full border border-sky-500/20 bg-sky-500/10 px-2.5 py-0.5 text-[10px] font-medium text-sky-400 sm:text-xs sm:font-mono">
+                {isTransportManager ? (
+                  <>
+                    <span className="sm:hidden">🚌 TRANSPORT CONSOLE</span>
+                    <span className="hidden sm:inline">🚌 FLEET &amp; TRANSPORT CONSOLE</span>
+                  </>
+                ) : "CAMPUS EXPANSION & LOGISTICS"}
               </span>
-              <span className="text-xs text-slate-400">
-                Active: <strong className="text-white">{currentInstitution.name}</strong>
+              <span className="text-[11px] leading-snug text-slate-400 sm:text-xs">
+                Active institution: <strong className="text-white">{currentInstitution.name}</strong>
               </span>
             </div>
-            <h1 className="text-xl sm:text-2xl font-bold text-white tracking-tight">
+            <h1 className="text-lg font-bold leading-tight tracking-tight text-white sm:text-2xl">
               {isTransportManager
                 ? "Fleet Transport, Bus Routes & Seat Allocation"
                 : "Admissions Pipeline, Fleet Transport & Resident Hostels"}
             </h1>
-            <p className="text-xs text-slate-400 mt-1">
+            <p className="mt-1 text-[11px] text-slate-400 sm:text-xs">
               {isTransportManager
                 ? "Add bus routes, toggle live transit status, inspect pickup stops, and allocate student seats."
                 : "End-to-end applicant funnel with stage transitions, live fleet route capacities, and residential hostel allocations."}
@@ -142,7 +147,7 @@ export function CampusOperationsHubView() {
             <button
               type="button"
               onClick={() => setIsAddRouteOpen(true)}
-              className="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-semibold text-xs flex items-center gap-1.5 shadow shrink-0 self-start md:self-auto"
+              className="flex shrink-0 items-center gap-1.5 self-start rounded-xl bg-sky-600 px-3.5 py-2 text-xs font-semibold text-white shadow transition hover:bg-sky-500 md:self-auto"
             >
               <Plus className="w-4 h-4" /> Add Bus Route
             </button>
@@ -315,8 +320,8 @@ export function CampusOperationsHubView() {
 
       {/* TRANSPORT ROUTES */}
       {activeSubTab === "TRANSPORT" && (
-        <div className="space-y-4">
-          <div className="bg-slate-900 border border-slate-800 p-4 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="space-y-3 sm:space-y-4">
+          <div className="flex flex-col justify-between gap-2 rounded-2xl border border-slate-800 bg-slate-900 p-2.5 sm:flex-row sm:items-center sm:gap-3 sm:p-4">
             <div className="relative flex-1">
               <Search className="w-4 h-4 absolute left-3 top-2.5 text-slate-500" />
               <input
@@ -338,20 +343,20 @@ export function CampusOperationsHubView() {
             )}
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-3 sm:gap-4 md:grid-cols-2">
             {filteredRoutes.map((route) => (
               <div
                 key={route.id}
-                className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4 shadow-sm"
+                className="space-y-3 rounded-2xl border border-slate-800 bg-slate-900 p-3 shadow-sm sm:space-y-4 sm:p-5"
               >
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <div className="p-2 rounded-xl bg-sky-500/10 text-sky-400">
+                <div className="flex items-start justify-between gap-2 sm:items-center">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <div className="shrink-0 rounded-xl bg-sky-500/10 p-2 text-sky-400">
                       <Bus className="w-5 h-5" />
                     </div>
-                    <div>
-                      <div className="font-bold text-white text-base">{route.routeNumber}</div>
-                      <div className="text-xs text-slate-400">{route.routeName}</div>
+                    <div className="min-w-0">
+                      <div className="text-sm font-bold text-white sm:text-base">{route.routeNumber}</div>
+                      <div className="text-[11px] leading-snug text-slate-400 sm:text-xs">{route.routeName}</div>
                     </div>
                   </div>
                   <select
@@ -360,7 +365,7 @@ export function CampusOperationsHubView() {
                     onChange={(e) =>
                       updateTransportRouteStatus(route.id, e.target.value as TransportRoute["status"])
                     }
-                    className={`px-2.5 py-1 rounded-lg text-xs font-semibold border bg-slate-950 ${
+                    className={`max-w-[46%] shrink-0 rounded-lg border bg-slate-950 px-2 py-1 text-[10px] font-semibold sm:max-w-none sm:px-2.5 sm:text-xs ${
                       route.status === "On Route"
                         ? "text-emerald-400 border-emerald-500/30"
                         : route.status === "Maintenance"
@@ -374,36 +379,36 @@ export function CampusOperationsHubView() {
                   </select>
                 </div>
 
-                <div className="grid grid-cols-2 gap-2 text-xs py-2 border-y border-slate-800/80">
-                  <div>
+                <div className="grid grid-cols-2 gap-x-2 gap-y-1.5 border-y border-slate-800/80 py-2 text-[10px] sm:gap-2 sm:text-xs">
+                  <div className="min-w-0">
                     <span className="text-slate-400">Assigned Bus: </span>
                     <span className="text-slate-200 font-mono">{route.vehicleNo}</span>
                   </div>
-                  <div>
+                  <div className="min-w-0">
                     <span className="text-slate-400">Capacity: </span>
                     <span className="text-indigo-400 font-bold">
                       {route.allocatedStudents} / {route.capacity} seats
                     </span>
                   </div>
-                  <div>
+                  <div className="min-w-0">
                     <span className="text-slate-400">Driver: </span>
                     <span className="text-slate-200">{route.driverName}</span>
                   </div>
-                  <div>
+                  <div className="min-w-0">
                     <span className="text-slate-400">Contact: </span>
                     <span className="text-slate-200 font-mono">{route.driverContact}</span>
                   </div>
                 </div>
 
                 <div>
-                  <div className="text-[11px] font-semibold text-slate-400 mb-1 flex items-center gap-1">
+                  <div className="mb-1 flex items-center gap-1 text-[10px] font-semibold text-slate-400 sm:text-[11px]">
                     <MapPin className="w-3.5 h-3.5 text-sky-400" /> Key Pickup Stops
                   </div>
                   <div className="flex flex-wrap gap-1.5">
                     {route.stops.map((stop, sIdx) => (
                       <span
                         key={sIdx}
-                        className="px-2 py-0.5 rounded-md bg-slate-950 border border-slate-800 text-[11px] text-slate-300"
+                        className="rounded-md border border-slate-800 bg-slate-950 px-2 py-0.5 text-[10px] text-slate-300 sm:text-[11px]"
                       >
                         {stop}
                       </span>
@@ -411,17 +416,17 @@ export function CampusOperationsHubView() {
                   </div>
                 </div>
 
-                <div className="pt-2 border-t border-slate-800/80 flex items-center justify-between gap-2 text-xs">
-                  <span className="text-[11px] text-slate-400 flex items-center gap-1">
+                <div className="flex flex-col gap-2 border-t border-slate-800/80 pt-2 text-xs sm:flex-row sm:items-center sm:justify-between">
+                  <span className="flex items-center gap-1 text-[10px] text-slate-400 sm:text-[11px]">
                     <Users className="w-3.5 h-3.5 text-indigo-400" />
                     Seat Allocation
                   </span>
-                  <div className="flex items-center gap-1.5">
+                  <div className="grid w-full grid-cols-2 gap-1.5 sm:w-auto sm:flex">
                     <button
                       type="button"
                       disabled={route.allocatedStudents <= 0}
                       onClick={() => adjustTransportRouteSeats(route.id, -1)}
-                      className="px-2.5 py-1 rounded-lg bg-slate-950 border border-slate-800 text-slate-300 hover:text-white disabled:opacity-40 font-semibold"
+                      className="w-full rounded-lg border border-slate-800 bg-slate-950 px-2 py-1 text-[10px] font-semibold text-slate-300 hover:text-white disabled:opacity-40 sm:w-auto sm:px-2.5 sm:text-xs"
                     >
                       -1 Free
                     </button>
@@ -429,7 +434,7 @@ export function CampusOperationsHubView() {
                       type="button"
                       disabled={route.allocatedStudents >= route.capacity}
                       onClick={() => adjustTransportRouteSeats(route.id, 1)}
-                      className="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white disabled:opacity-40 font-semibold"
+                      className="w-full rounded-lg bg-indigo-600 px-2 py-1 text-[10px] font-semibold text-white hover:bg-indigo-500 disabled:opacity-40 sm:w-auto sm:px-2.5 sm:text-xs"
                     >
                       +1 Assign Student
                     </button>
@@ -620,7 +625,7 @@ export function CampusOperationsHubView() {
                   className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 text-white"
                 />
               </div>
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
                   <label className="block text-slate-400 mb-1">Driver Name</label>
                   <input

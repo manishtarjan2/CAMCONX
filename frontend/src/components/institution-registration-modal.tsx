@@ -166,114 +166,121 @@ export function InstitutionRegistrationModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-fadeIn">
-      <div className="relative w-full max-w-2xl bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl overflow-hidden text-slate-100">
+    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/80 p-2 backdrop-blur-md animate-fadeIn sm:items-center sm:p-4">
+      <div className="relative my-2 flex h-[calc(100dvh-2rem)] max-h-[calc(100dvh-2rem)] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-slate-800 bg-slate-900 text-slate-100 shadow-2xl sm:my-0 sm:h-auto sm:max-h-[90vh] sm:rounded-2xl">
         {/* Header */}
-        <div className="px-6 py-5 bg-slate-950/60 border-b border-slate-800 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="p-2.5 rounded-xl bg-indigo-500/10 border border-indigo-500/20 text-indigo-400">
-              <Building2 className="w-6 h-6" />
+        <div className="flex shrink-0 items-start justify-between gap-2 border-b border-slate-800 bg-slate-950/60 px-3 py-3 sm:items-center sm:px-6 sm:py-5">
+          <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+            <div className="shrink-0 rounded-xl border border-indigo-500/20 bg-indigo-500/10 p-2 text-indigo-400 sm:p-2.5">
+              <Building2 className="h-5 w-5 sm:h-6 sm:w-6" />
             </div>
-            <div>
-              <h2 className="text-lg font-bold tracking-tight text-white flex items-center gap-2">
+            <div className="min-w-0">
+              <h2 className="flex flex-wrap items-center gap-x-2 gap-y-1 text-base font-bold tracking-tight text-white sm:text-lg">
                 Register New Institution
-                <span className="text-xs px-2 py-0.5 rounded-full bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 font-medium">
+                <span className="rounded-full border border-indigo-500/20 bg-indigo-500/10 px-2 py-0.5 text-[10px] font-medium text-indigo-400 sm:text-xs">
                   Multi-Tenant
                 </span>
               </h2>
-              <p className="text-xs text-slate-400">
-                Setup your School or College with instant tenant isolation and customized features.
+              <p className="mt-0.5 text-[10px] leading-snug text-slate-400 sm:text-xs">
+                <span className="sm:hidden">Set up your school or college workspace.</span>
+                <span className="hidden sm:inline">
+                  Set up your School or College with instant tenant isolation and customized features.
+                </span>
               </p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800 text-sm font-medium transition"
+            aria-label="Close registration form"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-sm font-medium text-slate-400 transition hover:bg-slate-800 hover:text-white"
           >
             ✕
           </button>
         </div>
 
         {/* Progress Bar */}
-        <div className="grid grid-cols-3 border-b border-slate-800/80 bg-slate-950/40 text-xs">
+        <div className="grid shrink-0 grid-cols-3 border-b border-slate-800/80 bg-slate-950/40 text-[10px] sm:text-xs">
           <div
-            className={`py-2 px-4 text-center font-medium border-b-2 transition ${
+            className={`border-b-2 px-1.5 py-2 text-center font-medium transition sm:px-4 ${
               step >= 1 ? "border-indigo-500 text-indigo-400" : "border-transparent text-slate-500"
             }`}
           >
-            1. Institution Type
+            <span className="sm:hidden">1. Type</span>
+            <span className="hidden sm:inline">1. Institution Type</span>
           </div>
           <div
-            className={`py-2 px-4 text-center font-medium border-b-2 transition ${
+            className={`border-b-2 px-1.5 py-2 text-center font-medium transition sm:px-4 ${
               step >= 2 ? "border-indigo-500 text-indigo-400" : "border-transparent text-slate-500"
             }`}
           >
-            2. Details & Required Documents
+            <span className="sm:hidden">2. Details</span>
+            <span className="hidden sm:inline">2. Details &amp; Required Documents</span>
           </div>
           <div
-            className={`py-2 px-4 text-center font-medium border-b-2 transition ${
+            className={`border-b-2 px-1.5 py-2 text-center font-medium transition sm:px-4 ${
               step >= 3 ? "border-indigo-500 text-indigo-400" : "border-transparent text-slate-500"
             }`}
           >
-            3. Choose Features (Hostel, Transport...)
+            <span className="sm:hidden">3. Features</span>
+            <span className="hidden sm:inline">3. Choose Features</span>
           </div>
         </div>
 
         {/* Body Steps */}
-        <div className="p-6 max-h-[70vh] overflow-y-auto space-y-6">
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-3 sm:space-y-6 sm:p-6">
           {step === 1 && (
-            <div className="space-y-4">
+            <div className="space-y-3 sm:space-y-4">
               <div>
-                <label className="text-xs font-semibold uppercase tracking-wider text-slate-400 block mb-2">
+                <label className="mb-2 block text-[10px] font-semibold uppercase tracking-wider text-slate-400 sm:text-xs">
                   Select Institution Nature
                 </label>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-4">
                   <div
                     onClick={() => setFormData({ ...formData, type: "SCHOOL" })}
-                    className={`cursor-pointer p-4 rounded-xl border-2 transition relative flex flex-col justify-between ${
+                    className={`relative flex cursor-pointer flex-col justify-between rounded-xl border-2 p-3 transition sm:p-4 ${
                       formData.type === "SCHOOL"
                         ? "border-sky-500 bg-sky-500/10"
                         : "border-slate-800 hover:border-slate-700 bg-slate-800/30"
                     }`}
                   >
                     <div>
-                      <div className="flex items-center justify-between mb-2">
-                        <GraduationCap className="w-7 h-7 text-sky-400" />
+                      <div className="mb-1.5 flex items-center justify-between sm:mb-2">
+                        <GraduationCap className="h-6 w-6 text-sky-400 sm:h-7 sm:w-7" />
                         {formData.type === "SCHOOL" && (
                           <CheckCircle2 className="w-5 h-5 text-sky-400" />
                         )}
                       </div>
-                      <h3 className="font-bold text-white text-base">School Campus</h3>
-                      <p className="text-xs text-slate-400 mt-1">
+                      <h3 className="text-sm font-bold text-white sm:text-base">School Campus</h3>
+                      <p className="mt-1 text-[11px] text-slate-400 sm:text-xs">
                         CBSE, ICSE, IB, State Boards. Configured for Classes, Sections, Term Exams, and Parent App.
                       </p>
                     </div>
-                    <div className="mt-4 pt-3 border-t border-slate-700/40 text-[11px] text-sky-300 font-mono">
+                    <div className="mt-2 border-t border-slate-700/40 pt-2 text-[10px] font-mono text-sky-300 sm:mt-4 sm:pt-3 sm:text-[11px]">
                       Preset: Classes 1-12 • Term Report Cards
                     </div>
                   </div>
 
                   <div
                     onClick={() => setFormData({ ...formData, type: "COLLEGE" })}
-                    className={`cursor-pointer p-4 rounded-xl border-2 transition relative flex flex-col justify-between ${
+                    className={`relative flex cursor-pointer flex-col justify-between rounded-xl border-2 p-3 transition sm:p-4 ${
                       formData.type === "COLLEGE"
                         ? "border-indigo-500 bg-indigo-500/10"
                         : "border-slate-800 hover:border-slate-700 bg-slate-800/30"
                     }`}
                   >
                     <div>
-                      <div className="flex items-center justify-between mb-2">
-                        <Building2 className="w-7 h-7 text-indigo-400" />
+                      <div className="mb-1.5 flex items-center justify-between sm:mb-2">
+                        <Building2 className="h-6 w-6 text-indigo-400 sm:h-7 sm:w-7" />
                         {formData.type === "COLLEGE" && (
                           <CheckCircle2 className="w-5 h-5 text-indigo-400" />
                         )}
                       </div>
-                      <h3 className="font-bold text-white text-base">College / Institute</h3>
-                      <p className="text-xs text-slate-400 mt-1">
+                      <h3 className="text-sm font-bold text-white sm:text-base">College / Institute</h3>
+                      <p className="mt-1 text-[11px] text-slate-400 sm:text-xs">
                         Engineering, Arts & Science, Autonomous. Configured for Departments, Credits, CGPA & Placements.
                       </p>
                     </div>
-                    <div className="mt-4 pt-3 border-t border-slate-700/40 text-[11px] text-indigo-300 font-mono">
+                    <div className="mt-2 border-t border-slate-700/40 pt-2 text-[10px] font-mono text-indigo-300 sm:mt-4 sm:pt-3 sm:text-[11px]">
                       Preset: Semesters • Credits • Placements
                     </div>
                   </div>
@@ -281,7 +288,7 @@ export function InstitutionRegistrationModal({
               </div>
 
               <div>
-                <label className="text-xs font-semibold text-slate-300 block mb-1.5">
+                <label className="mb-1.5 block text-[11px] font-semibold text-slate-300 sm:text-xs">
                   Official Institution Name *
                 </label>
                 <input
@@ -300,9 +307,9 @@ export function InstitutionRegistrationModal({
                 <p role="alert" className="text-xs text-rose-300">{documentError}</p>
               )}
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="text-xs font-semibold text-slate-300 block mb-1.5">
+                  <label className="mb-1.5 block text-[11px] font-semibold text-slate-300 sm:text-xs">
                     Board / Affiliation *
                   </label>
                   <input
@@ -316,7 +323,7 @@ export function InstitutionRegistrationModal({
                   />
                 </div>
                 <div>
-                  <label className="text-xs font-semibold text-slate-300 block mb-1.5">
+                  <label className="mb-1.5 block text-[11px] font-semibold text-slate-300 sm:text-xs">
                     Established Year
                   </label>
                   <input
@@ -331,7 +338,7 @@ export function InstitutionRegistrationModal({
               </div>
 
               <div>
-                <label className="text-xs font-semibold text-slate-300 block mb-1.5">
+                <label className="mb-1.5 block text-[11px] font-semibold text-slate-300 sm:text-xs">
                   Campus Crest / Logo Image URL (Optional)
                 </label>
                 <input
@@ -347,9 +354,9 @@ export function InstitutionRegistrationModal({
 
           {step === 2 && (
             <div className="space-y-4">
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="text-xs font-semibold text-slate-300 block mb-1.5">
+                  <label className="mb-1.5 block text-[11px] font-semibold text-slate-300 sm:text-xs">
                     Campus City *
                   </label>
                   <input
@@ -361,7 +368,7 @@ export function InstitutionRegistrationModal({
                   />
                 </div>
                 <div>
-                  <label className="text-xs font-semibold text-slate-300 block mb-1.5">
+                  <label className="mb-1.5 block text-[11px] font-semibold text-slate-300 sm:text-xs">
                     State / Region *
                   </label>
                   <input
@@ -388,11 +395,11 @@ export function InstitutionRegistrationModal({
                 />
               </div>
 
-              <div className="p-4 rounded-xl bg-slate-800/40 border border-slate-800 space-y-3">
+              <div className="space-y-3 rounded-xl border border-slate-800 bg-slate-800/40 p-3 sm:p-4">
                 <h4 className="text-xs font-bold uppercase tracking-wider text-indigo-400 flex items-center gap-2">
                   <ShieldCheck className="w-4 h-4" /> Authority & Campus Administrator
                 </h4>
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div>
                     <label className="text-xs text-slate-400 block mb-1">
                       Authority Full Name
@@ -421,7 +428,7 @@ export function InstitutionRegistrationModal({
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div>
                     <label className="text-xs text-slate-400 block mb-1">
                       Official Admin Email
@@ -449,7 +456,7 @@ export function InstitutionRegistrationModal({
                     />
                   </div>
                 </div>
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div>
                     <label className="text-xs text-slate-400 block mb-1">GSTIN (optional)</label>
                     <input
@@ -473,7 +480,7 @@ export function InstitutionRegistrationModal({
                 </div>
               </div>
 
-              <section className="p-4 rounded-xl bg-slate-800/40 border border-slate-800 space-y-3">
+              <section className="space-y-3 rounded-xl border border-slate-800 bg-slate-800/40 p-3 sm:p-4">
                 <div>
                   <h4 className="text-xs font-bold uppercase tracking-wider text-indigo-400">
                     📄 Required {formData.type === "SCHOOL" ? "School" : "College"} Documents
@@ -508,7 +515,7 @@ export function InstitutionRegistrationModal({
                           }));
                           setDocumentError("");
                         }}
-                        className="w-full text-xs text-slate-300 file:mr-3 file:px-3 file:py-2 file:rounded-lg file:border-0 file:bg-indigo-600 file:text-white hover:file:bg-indigo-500"
+                        className="w-full min-w-0 text-[11px] text-slate-300 file:mr-2 file:rounded-lg file:border-0 file:bg-indigo-600 file:px-2 file:py-1.5 file:text-white hover:file:bg-indigo-500 sm:text-xs sm:file:mr-3 sm:file:px-3 sm:file:py-2"
                       />
                       {registrationDocuments[document.key] && (
                         <p className="text-[11px] text-emerald-400 mt-1">
@@ -758,11 +765,11 @@ export function InstitutionRegistrationModal({
 
         {/* Footer Actions */}
         {step < 4 && (
-          <div className="px-6 py-4 bg-slate-950/80 border-t border-slate-800 flex items-center justify-between">
+          <div className="flex shrink-0 items-center justify-between gap-2 border-t border-slate-800 bg-slate-950/80 px-3 py-3 sm:px-6 sm:py-4">
             {step > 1 ? (
               <button
                 onClick={() => setStep(step - 1)}
-                className="px-4 py-2 rounded-lg text-xs font-semibold text-slate-400 hover:text-white hover:bg-slate-800 transition"
+                className="min-h-10 rounded-lg px-4 py-2 text-xs font-semibold text-slate-400 transition hover:bg-slate-800 hover:text-white"
               >
                 Back
               </button>
@@ -771,7 +778,7 @@ export function InstitutionRegistrationModal({
             )}
             <button
               onClick={handleNext}
-              className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-medium text-xs flex items-center gap-2 transition shadow-lg shadow-indigo-600/30"
+              className="flex min-h-10 items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-xs font-medium text-white shadow-lg shadow-indigo-600/30 transition hover:bg-indigo-500 sm:px-5"
             >
               {step === 3 ? "Submit for KYC Review" : "Continue"}
               <ArrowRight className="w-3.5 h-3.5" />

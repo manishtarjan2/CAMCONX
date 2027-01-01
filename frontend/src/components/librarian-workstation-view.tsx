@@ -570,7 +570,7 @@ export function LibrarianWorkstationView() {
                 </button>
               </div>
 
-              <div className="flex items-center gap-1.5 overflow-x-auto w-full lg:w-auto pb-1 lg:pb-0">
+              <div className="mobile-scroll-row flex items-center gap-1.5 overflow-x-auto w-full lg:w-auto pb-1 lg:pb-0">
                 <span className="text-[11px] text-slate-400 font-medium px-1 shrink-0">Category:</span>
                 {categories.map((cat) => (
                   <button
@@ -589,7 +589,7 @@ export function LibrarianWorkstationView() {
             </div>
 
             {/* Shelf Location Filter Pills */}
-            <div className="flex items-center gap-1.5 overflow-x-auto pt-2 border-t border-slate-800/70">
+            <div className="mobile-scroll-row flex items-center gap-1.5 overflow-x-auto pt-2 border-t border-slate-800/70">
               <span className="text-[11px] text-slate-400 font-medium px-1 shrink-0">🗄️ Shelf Bay:</span>
               {shelfLocations.map((shelf) => (
                 <button

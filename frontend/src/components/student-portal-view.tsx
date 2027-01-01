@@ -192,44 +192,45 @@ export function StudentPortalView({
   };
 
   return (
-    <div className="space-y-6 animate-fadeIn">
+    <div className="space-y-3 sm:space-y-6 animate-fadeIn">
       {/* Student Banner - Personalized for Learner */}
-      <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 relative overflow-hidden">
+      <div className="relative overflow-hidden rounded-2xl border border-slate-800 bg-slate-900 p-3 sm:p-6">
         <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-indigo-500 via-sky-500 to-emerald-500" />
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5 pt-1">
-          <div className="flex items-center gap-4">
+        <div className="flex flex-col justify-between gap-3 pt-1 sm:gap-5 lg:flex-row lg:items-center">
+          <div className="flex min-w-0 items-center gap-2.5 sm:gap-4">
             <img
               src={student.avatar}
               alt={student.fullName}
-              className="w-16 h-16 rounded-2xl object-cover border-2 border-indigo-500/40 shadow-md shrink-0"
+              className="h-12 w-12 shrink-0 rounded-xl border-2 border-indigo-500/40 object-cover shadow-md sm:h-16 sm:w-16 sm:rounded-2xl"
             />
-            <div>
-              <div className="flex items-center gap-2 mb-1 flex-wrap">
-                <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+            <div className="min-w-0">
+              <div className="mb-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+                <span className="rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-emerald-400 sm:text-[10px]">
                   Student Learner
                 </span>
-                <span className="font-mono text-xs text-indigo-400 font-bold">
+                <span className="font-mono text-[10px] font-bold text-indigo-400 sm:text-xs">
                   {student.id}
                 </span>
-                <span className="text-xs text-slate-400">
+                <span className="text-[10px] text-slate-400 sm:text-xs">
                   • Roll: {student.rollNo}
                 </span>
               </div>
-              <h1 className="text-2xl font-black text-white tracking-tight">
+              <h1 className="text-lg font-black leading-tight tracking-tight text-white sm:text-2xl">
                 {student.fullName}
               </h1>
-              <p className="text-xs text-slate-300 mt-0.5">
+              <p className="mt-0.5 text-[10px] text-slate-300 sm:text-xs">
                 {student.currentProgramOrClass} • {student.currentInstitutionName}
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-3.5 rounded-xl border border-slate-800 bg-slate-950/80 px-3.5 py-2.5 self-start lg:self-center lg:ml-auto shrink-0">
-            <div className="rounded-lg bg-white p-1.5 border border-slate-200 shrink-0">
+          <div className="flex w-full shrink-0 items-center gap-2.5 self-start rounded-xl border border-slate-800 bg-slate-950/80 px-2.5 py-2 sm:w-auto sm:gap-3.5 sm:px-3.5 sm:py-2.5 lg:ml-auto lg:self-center">
+            <div className="shrink-0 rounded-lg border border-slate-200 bg-white p-1">
               <QRCodeSVG
                 ref={studentQrCodeRef}
                 value={student.id}
                 size={76}
+                className="h-14 w-14 sm:h-16 sm:w-16 lg:h-[76px] lg:w-[76px]"
                 level="M"
                 marginSize={2}
                 bgColor="#ffffff"
@@ -237,16 +238,16 @@ export function StudentPortalView({
                 title={`QR code for student ${student.id}`}
               />
             </div>
-            <div className="space-y-1 min-w-0">
-              <p className="text-xs font-bold text-white leading-tight">Student QR ID</p>
-              <p className="text-[10px] font-mono text-indigo-400 font-semibold">{student.id}</p>
-              <p className="text-[10px] text-slate-400 leading-snug">
+            <div className="min-w-0 space-y-0.5 sm:space-y-1">
+              <p className="text-[11px] font-bold leading-tight text-white sm:text-xs">Student QR ID</p>
+              <p className="truncate font-mono text-[9px] font-semibold text-indigo-400 sm:text-[10px]">{student.id}</p>
+              <p className="text-[9px] leading-snug text-slate-400 sm:text-[10px]">
                 Scan at gate, library & desk
               </p>
               <button
                 type="button"
                 onClick={downloadStudentQrCode}
-                className="inline-flex items-center gap-1 text-[10px] font-semibold text-indigo-400 hover:text-indigo-300 pt-0.5"
+                className="inline-flex min-h-8 items-center gap-1 pt-0.5 text-[10px] font-semibold text-indigo-400 hover:text-indigo-300"
               >
                 <Download className="h-3 w-3" /> Download QR
               </button>
@@ -255,58 +256,75 @@ export function StudentPortalView({
         </div>
 
         {/* Essential Student Status Strip - Only what student needs */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mt-6 pt-5 border-t border-slate-800/80">
-          <div className="bg-slate-950/60 p-3 rounded-xl border border-slate-800/80">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] text-slate-400">Attendance Rate</span>
-              <span className={`text-[10px] px-1.5 py-0.5 rounded font-semibold ${attendanceEligible ? "bg-emerald-500/10 text-emerald-400" : "bg-amber-500/10 text-amber-400"}`}>
+        <div className="mt-4 grid grid-cols-4 gap-1 border-t border-slate-800/80 pt-3 md:mt-6 md:gap-3 md:pt-5">
+          <div className="min-w-0 rounded-lg border border-slate-800/80 bg-slate-950/60 p-1.5 md:rounded-xl md:p-3">
+            <div className="flex min-w-0 flex-col items-start gap-0.5 md:flex-row md:items-center md:justify-between md:gap-2">
+              <span className="hidden text-[11px] text-slate-400 md:block">Attendance Rate</span>
+              <span className="truncate text-[9px] text-slate-400 md:hidden">Attend.</span>
+              <span className={`hidden rounded px-1.5 py-0.5 text-[10px] font-semibold md:inline-flex ${attendanceEligible ? "bg-emerald-500/10 text-emerald-400" : "bg-amber-500/10 text-amber-400"}`}>
                 {attendanceEligible ? "Eligible (≥75%)" : "Below 75%"}
               </span>
             </div>
-            <div className="text-xl font-black text-emerald-400 mt-0.5">
+            <span className={`mt-0.5 block text-[8px] font-semibold md:hidden ${attendanceEligible ? "text-emerald-400" : "text-amber-400"}`}>
+              {attendanceEligible ? "Eligible" : "Not eligible"}
+            </span>
+            <div className="mt-0.5 truncate text-xs font-black text-emerald-400 md:text-xl">
               {student.attendancePercentage}%
             </div>
-            <div className="text-[10px] text-slate-500">{student.attendanceSummary.presentDays} of {student.attendanceSummary.totalDays} Days Present</div>
+            <div className="truncate text-[8px] text-slate-500 md:text-[10px]">{student.attendanceSummary.presentDays}/{student.attendanceSummary.totalDays}d</div>
           </div>
 
-          <div className="bg-slate-950/60 p-3 rounded-xl border border-slate-800/80">
-            <div className="text-[11px] text-slate-400">Grade / CGPA</div>
-            <div className="text-xl font-black text-indigo-400 mt-0.5">
+          <div className="min-w-0 rounded-lg border border-slate-800/80 bg-slate-950/60 p-1.5 md:rounded-xl md:p-3">
+            <div className="hidden text-[11px] text-slate-400 md:block">Grade / CGPA</div>
+            <div className="truncate text-[9px] text-slate-400 md:hidden">Grade</div>
+            <div className="mt-0.5 truncate text-[8px] font-black text-indigo-400 md:text-xl">
               {student.overallGradeOrCGPA}
             </div>
-            <div className="text-[10px] text-slate-500">Term Ranking: Top 5%</div>
+            <div className="hidden text-[10px] text-slate-500 md:block">Term Ranking: Top 5%</div>
+            <div className="truncate text-[8px] text-slate-500 md:hidden">Top 5%</div>
           </div>
 
           <button
             type="button"
             onClick={() => setActiveSubTab("FINANCES")}
-            className="text-left bg-slate-950/60 p-3 rounded-xl border border-slate-800/80 hover:border-indigo-500/40 transition"
+            className="min-w-0 rounded-lg border border-slate-800/80 bg-slate-950/60 p-1.5 text-left transition hover:border-indigo-500/40 md:rounded-xl md:p-3"
           >
-            <div className="text-[11px] text-slate-400">Pending Dues</div>
-            <div className={`text-xl font-black mt-0.5 ${student.feeDueAmount > 0 ? "text-amber-400" : "text-emerald-400"}`}>
+            <div className="hidden text-[11px] text-slate-400 md:block">Pending Dues</div>
+            <div className="truncate text-[9px] text-slate-400 md:hidden">Dues</div>
+            <div className={`mt-0.5 hidden truncate text-base font-black leading-tight md:block md:text-xl ${student.feeDueAmount > 0 ? "text-amber-400" : "text-emerald-400"}`}>
               {student.feeDueAmount > 0 ? `₹${student.feeDueAmount.toLocaleString()}` : "Fully Cleared"}
             </div>
-            <div className="text-[10px] text-slate-500">{student.feeStatus}</div>
+            <div className={`mt-0.5 truncate text-[10px] font-bold md:hidden ${student.feeDueAmount > 0 ? "text-amber-400" : "text-emerald-400"}`}>
+              {student.feeDueAmount > 0 ? `₹${student.feeDueAmount.toLocaleString()}` : "Cleared"}
+            </div>
+            <div className="truncate text-[8px] text-slate-500 md:text-[10px]">{student.feeStatus}</div>
           </button>
 
           <button
             type="button"
             onClick={() => setActiveSubTab("HOMEWORK")}
-            className="text-left bg-slate-950/60 p-3 rounded-xl border border-slate-800/80 hover:border-indigo-500/40 transition"
+            className="min-w-0 rounded-lg border border-slate-800/80 bg-slate-950/60 p-1.5 text-left transition hover:border-indigo-500/40 md:rounded-xl md:p-3"
           >
-            <div className="text-[11px] text-slate-400">Homework Submissions</div>
-            <div className="text-xl font-black text-sky-400 mt-0.5">
+            <div className="hidden text-[11px] text-slate-400 md:block">Homework Submissions</div>
+            <div className="truncate text-[9px] text-slate-400 md:hidden">Homework</div>
+            <div className="hidden truncate text-base font-black leading-tight text-sky-400 md:block md:text-xl">
               {pendingAssignments.length > 0 ? `${pendingAssignments.length} Pending` : "All Submitted"}
             </div>
-            <div className="text-[10px] text-slate-500">
+            <div className="mt-0.5 truncate text-[8px] font-bold text-sky-400 md:hidden">
+              {pendingAssignments.length > 0 ? `${pendingAssignments.length} pending` : "All done"}
+            </div>
+            <div className="hidden truncate text-[10px] text-slate-500 md:block">
               {submittedCount} of {studentAssignments.length} Submitted
+            </div>
+            <div className="truncate text-[8px] text-slate-500 md:hidden">
+              {submittedCount}/{studentAssignments.length} done
             </div>
           </button>
         </div>
       </div>
 
       {/* Student Sub-Tabs - Clean & Focused on Student Needs */}
-      <div className="flex items-center gap-2 bg-slate-900 p-1.5 rounded-xl border border-slate-800 overflow-x-auto">
+      <div className="mobile-scroll-row flex items-center gap-2 bg-slate-900 p-1.5 rounded-xl border border-slate-800 overflow-x-auto">
         <button
           onClick={() => setActiveSubTab("OVERVIEW")}
           className={`px-3 py-1.5 rounded-lg text-xs font-semibold shrink-0 transition flex items-center gap-1.5 ${

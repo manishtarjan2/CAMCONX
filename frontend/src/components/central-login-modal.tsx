@@ -274,7 +274,7 @@ export function CentralLoginModal({
                 <label className="text-xs font-semibold text-slate-300 block mb-2">
                   Staff and campus facilities
                 </label>
-                <div className="-mx-1 overflow-x-auto pb-2">
+                <div className="mobile-scroll-row -mx-1 overflow-x-auto pb-2">
                   <div className="flex min-w-max gap-2 px-1 text-xs" role="group" aria-label="Select campus staff role">
                     {FACILITY_LOGIN_OPTIONS.map((option) => (
                       <button

@@ -59,6 +59,13 @@ const mergeFeeCharges = (baseCharges: FeeCharge[], updatedCharges: FeeCharge[]) 
   return mergedCharges;
 };
 
+const formatFeeDate = (value: string) => {
+  const date = new Date(`${value.slice(0, 10)}T00:00:00`);
+  return Number.isNaN(date.getTime())
+    ? value
+    : date.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
+};
+
 export function FeesAndPaymentsView() {
   const {
     currentInstitution,
@@ -677,27 +684,50 @@ export function FeesAndPaymentsView() {
     });
   };
 
+  const requestFeeDocument = (fee: FeeTransaction, documentType: "BILL" | "RECEIPT") => {
+    const isReceipt = documentType === "RECEIPT";
+    setPdfLayoutRequest({
+      title: "Choose the A4 print size",
+      description: `Download the ${isReceipt ? "payment receipt" : "fee invoice"} for ${fee.studentName}.`,
+      onSelect: async (layout) => {
+        const logoWarning = await downloadFeeDocument(fee, documentType, layout);
+        if (logoWarning === false) return;
+        const pagesPerSheet = layout === "HALF_A4"
+          ? " half-page format."
+          : " full-page format.";
+        setBillToastMessage(
+          isReceipt
+            ? `Receipt downloaded in${pagesPerSheet}${logoWarning ? ` ${logoWarning}` : ""}`
+            : `Fee invoice PDF downloaded.${logoWarning ? ` ${logoWarning}` : ""}`,
+        );
+        setBillToastIsError(false);
+        setShowBillToast(true);
+        setTimeout(() => setShowBillToast(false), 3500);
+      },
+    });
+  };
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6">
       {/* Top Banner */}
-      <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2 mb-1">
-            <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 text-xs font-mono font-medium">
+      <div className="bg-slate-900 border border-slate-800 rounded-2xl p-3 sm:p-4 md:p-6 flex flex-col md:flex-row md:items-center justify-between gap-2 sm:gap-3 md:gap-4">
+        <div className="min-w-0">
+          <div className="mb-1.5 sm:mb-2 flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 text-[9px] sm:text-[10px] md:text-xs font-mono font-medium">
               CAMPUS FINANCE & ACCOUNTS
             </span>
-            <span className="text-xs text-slate-400">
+            <span className="text-[10px] sm:text-[11px] md:text-xs text-slate-400">
               Institution: <strong className="text-white">{currentInstitution.name}</strong>
             </span>
           </div>
-          <h1 className="text-2xl font-bold text-white tracking-tight">
+          <h1 className="text-lg sm:text-xl md:text-2xl font-bold text-white tracking-tight">
             {isPersonalFeeViewer
               ? "My Fee Invoices & Receipts"
               : isAccountant
                 ? "Student Accounts & Receipts"
                 : "Fee Structure, Student Accounts & Receipts"}
           </h1>
-          <p className="text-xs text-slate-400 mt-1">
+          <p className="mt-0.5 text-[10px] sm:mt-1 sm:text-[11px] md:text-xs text-slate-400">
             {isPersonalFeeViewer
               ? "View your fee invoices, pay pending dues online, and download official payment receipts."
               : "Student fee accounts, payment status, invoices, and receipt management."}
@@ -705,7 +735,7 @@ export function FeesAndPaymentsView() {
         </div>
 
         {/* Quick Financial Summary */}
-        <div className="flex flex-wrap items-end justify-end gap-2">
+        <div className="flex flex-wrap items-start justify-start gap-2 md:items-end md:justify-end">
           {isFeeAdministrator ? (
             <>
               <div>
@@ -775,17 +805,29 @@ export function FeesAndPaymentsView() {
               </span>
             </>
           ) : (
-            <div className="rounded-xl border border-slate-800 bg-slate-950 px-3.5 py-2 text-right">
-              <div className="text-[10px] uppercase text-slate-500">Your Account</div>
-              <div className="text-xs font-semibold text-indigo-300">{currentUser?.fullName}</div>
-              <div className="text-[10px] font-mono text-slate-400">{activeStudentId}</div>
+            <div
+              className={`max-w-full rounded-xl border border-slate-800 bg-slate-950 ${
+                isPersonalFeeViewer
+                  ? "flex flex-wrap items-center gap-x-2 gap-y-0 px-2.5 py-1.5 text-left md:block md:px-3.5 md:py-2 md:text-right"
+                  : "px-2.5 py-2 text-right sm:px-3.5"
+              }`}
+            >
+              <div className={`uppercase text-slate-500 ${isPersonalFeeViewer ? "text-[8px] md:text-[10px]" : "text-[10px]"}`}>
+                Your Account
+              </div>
+              <div className={`font-semibold text-indigo-300 ${isPersonalFeeViewer ? "text-[10px] leading-tight sm:text-xs md:leading-normal" : "text-xs"}`}>
+                {currentUser?.fullName}
+              </div>
+              <div className={`font-mono text-slate-400 ${isPersonalFeeViewer ? "text-[9px] leading-tight sm:text-[10px] md:leading-normal" : "text-[10px]"}`}>
+                {activeStudentId}
+              </div>
             </div>
           )}
         </div>
       </div>
 
       {isFeeAdministrator && (
-        <section aria-label="Campus finance summary" className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        <section aria-label="Campus finance summary" className="grid grid-cols-2 gap-2 sm:gap-3 md:grid-cols-4">
           {[
             { label: "Total billed", amount: totalBilled, icon: DollarSign, tone: "text-indigo-500" },
             { label: "Collected", amount: totalCollected, icon: CheckCircle2, tone: "text-emerald-500" },
@@ -794,46 +836,53 @@ export function FeesAndPaymentsView() {
           ].map(({ label, amount, icon: Icon, tone }) => (
             <div
               key={label}
-              className="rounded-xl border border-slate-800 bg-slate-900 p-4 shadow-sm"
+              className="rounded-xl border border-slate-800 bg-slate-900 p-3 sm:p-4 shadow-sm"
             >
               <div className="flex items-center justify-between gap-3">
-                <span className="text-xs font-semibold uppercase tracking-wide text-slate-400">
+                <span className="text-[10px] sm:text-xs font-semibold uppercase tracking-wide text-slate-400">
                   {label}
                 </span>
                 <Icon className={`h-4 w-4 ${tone}`} />
               </div>
-              <p className="mt-2 text-xl font-bold text-white">{formatCurrency(amount)}</p>
+              <p className="mt-1.5 sm:mt-2 text-lg sm:text-xl font-bold text-white">{formatCurrency(amount)}</p>
             </div>
           ))}
         </section>
       )}
 
       {isPersonalFeeViewer && (
-        <section aria-label="My fee summary" className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        <section aria-label="My fee summary" className="grid grid-cols-3 gap-1.5 sm:gap-2 md:grid-cols-4">
           {[
             { label: "Total Billed", value: formatCurrency(personalBilled), icon: DollarSign, tone: "text-indigo-500" },
             { label: "Total Paid", value: formatCurrency(personalPaid), icon: CheckCircle2, tone: "text-emerald-500" },
             { label: "Pending Dues", value: formatCurrency(personalDue), icon: AlertCircle, tone: personalDue > 0 ? "text-amber-500" : "text-emerald-500" },
             { label: "Paid Receipts", value: `${personalReceiptsCount}`, icon: Receipt, tone: "text-sky-500" },
-          ].map(({ label, value, icon: Icon, tone }) => (
-            <div
-              key={label}
-              className="rounded-xl border border-slate-800 bg-slate-900 p-4 shadow-sm"
-            >
-              <div className="flex items-center justify-between gap-3">
-                <span className="text-xs font-semibold uppercase tracking-wide text-slate-400">
-                  {label}
-                </span>
-                <Icon className={`h-4 w-4 ${tone}`} />
+          ].map(({ label, value, icon: Icon, tone }) => {
+            const isPaidReceipts = label === "Paid Receipts";
+            return (
+              <div
+                key={label}
+                className={`min-w-0 rounded-xl border border-slate-800 bg-slate-900 p-2 sm:p-3 md:p-4 shadow-sm ${
+                  isPaidReceipts ? "hidden md:block" : ""
+                }`}
+              >
+                <div className="flex items-center justify-between gap-1">
+                  <span className="whitespace-nowrap text-[8px] font-semibold uppercase tracking-tight text-slate-400 sm:text-[10px] md:text-xs md:tracking-wide">
+                    {label}
+                  </span>
+                  <Icon className={`h-3 w-3 shrink-0 ${tone} sm:h-3.5 sm:w-3.5 md:h-4 md:w-4`} />
+                </div>
+                <p className="mt-1 whitespace-nowrap font-mono text-[11px] font-bold text-white sm:mt-1.5 sm:text-base md:mt-2 md:text-xl">
+                  {value}
+                </p>
               </div>
-              <p className="mt-2 text-xl font-bold text-white font-mono">{value}</p>
-            </div>
-          ))}
+            );
+          })}
         </section>
       )}
 
       {/* Filter and Search Bar */}
-      <div className="flex flex-col gap-3 rounded-xl border border-slate-800 bg-slate-900 p-3.5 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-2 sm:gap-3 rounded-xl border border-slate-800 bg-slate-900 p-2.5 sm:p-3.5 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex min-w-0 flex-1 gap-2">
           <div className="relative min-w-0 flex-1 sm:max-w-md">
             <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-500" />
@@ -888,14 +937,14 @@ export function FeesAndPaymentsView() {
           )}
         </div>
 
-        <div className="flex items-center gap-2 flex-wrap">
+        <div className="no-scrollbar flex flex-nowrap items-center gap-1.5 overflow-x-auto sm:flex-wrap sm:overflow-visible">
           {(["ALL", "PAID", "PENDING", "OVERDUE"] as const).map((status) => (
             <button
               type="button"
               key={status}
               onClick={() => setFilterStatus(status)}
               aria-pressed={filterStatus === status}
-              className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition ${
+              className={`shrink-0 rounded-lg border px-2.5 py-1.5 text-[10px] sm:px-3 sm:text-xs font-medium transition ${
                 filterStatus === status
                   ? "border-indigo-600 bg-indigo-600 text-white shadow"
                   : "border-slate-800 bg-slate-950 text-slate-400 hover:text-white"
@@ -993,7 +1042,117 @@ export function FeesAndPaymentsView() {
       )}
 
       {/* Invoices Table */}
-      <div className="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden shadow-xl">
+      <section aria-label="Fee invoices" className="space-y-3 md:hidden">
+        {campusFees.length === 0 ? (
+          <div className="rounded-xl border border-slate-800 bg-slate-900 p-5 text-center text-sm text-slate-500">
+            No fee transactions found for this query.
+          </div>
+        ) : (
+          campusFees.map((fee) => (
+            <article
+              key={fee.id}
+              aria-label={`Invoice ${fee.id}`}
+              className="rounded-xl border border-slate-800 bg-slate-900 p-2.5 sm:p-3 shadow-sm"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <h2 className="break-words text-xs font-bold leading-snug text-white sm:text-sm">{fee.title}</h2>
+                  <p className="mt-0.5 break-all font-mono text-[9px] text-slate-400">{fee.id}</p>
+                </div>
+                <div className="shrink-0 text-right">
+                  <p className="font-mono text-sm font-bold text-white sm:text-base">{formatCurrency(fee.amount)}</p>
+                  <span
+                    className={`mt-1 inline-flex rounded-full border px-2 py-0.5 text-[9px] font-bold ${
+                      fee.status === "PAID"
+                        ? "border-emerald-500/20 bg-emerald-500/10 text-emerald-400"
+                        : fee.status === "PENDING"
+                          ? "border-amber-500/20 bg-amber-500/10 text-amber-400"
+                          : "border-rose-500/20 bg-rose-500/10 text-rose-400"
+                    }`}
+                  >
+                    {fee.status}
+                  </span>
+                </div>
+              </div>
+
+              {fee.charges && fee.charges.length > 0 && (
+                <div className="mt-2 flex flex-wrap gap-1">
+                  {fee.charges.map((charge) => (
+                    <span
+                      key={charge.id}
+                      className="rounded bg-slate-800 px-1.5 py-0.5 text-[9px] text-slate-300"
+                    >
+                      {charge.name}: {formatCurrency(charge.amount)}
+                    </span>
+                  ))}
+                </div>
+              )}
+
+              <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1.5 border-t border-slate-800 pt-2 text-[10px]">
+                {!isPersonalFeeViewer && (
+                  <div className="min-w-0">
+                    <dt className="text-[9px] font-semibold uppercase tracking-wide text-slate-500">Student</dt>
+                    <dd className="mt-0.5 truncate font-medium text-slate-200">{fee.studentName}</dd>
+                    <dd className="break-all font-mono text-[10px] text-indigo-400">{fee.studentId}</dd>
+                  </div>
+                )}
+                <div>
+                  <dt className="text-[8px] font-semibold uppercase tracking-wide text-slate-500">Due date</dt>
+                  <dd className="mt-0.5 font-mono text-slate-300">{formatFeeDate(fee.dueDate)}</dd>
+                </div>
+                {fee.receiptNo && (
+                  <div className="min-w-0">
+                    <dt className="text-[8px] font-semibold uppercase tracking-wide text-slate-500">Receipt</dt>
+                    <dd className="mt-0.5 break-all font-mono text-slate-300">{fee.receiptNo}</dd>
+                  </div>
+                )}
+                {fee.status === "PAID" && fee.paidDate && (
+                  <div>
+                    <dt className="text-[8px] font-semibold uppercase tracking-wide text-slate-500">Paid</dt>
+                    <dd className="mt-0.5 text-emerald-400">
+                      {formatFeeDate(fee.paidDate)}{fee.paymentMode ? ` · ${fee.paymentMode}` : ""}
+                    </dd>
+                  </div>
+                )}
+              </dl>
+
+              <div className="mt-2 flex gap-2">
+                {fee.status === "PAID" ? (
+                  <button
+                    type="button"
+                    onClick={() => requestFeeDocument(fee, "RECEIPT")}
+                    className="flex min-h-8 flex-1 items-center justify-center gap-1 rounded-lg border border-slate-700 bg-slate-800 px-2 text-[10px] font-medium text-slate-200 transition hover:bg-slate-700"
+                  >
+                    <Receipt className="h-3.5 w-3.5 text-emerald-400" />
+                    Download receipt
+                  </button>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => requestFeeDocument(fee, "BILL")}
+                      className="flex min-h-8 flex-1 items-center justify-center gap-1 rounded-lg border border-slate-700 bg-slate-800 px-2 text-[10px] font-medium text-slate-200 transition hover:bg-slate-700"
+                    >
+                      <Receipt className="h-3.5 w-3.5 text-indigo-400" />
+                      Invoice PDF
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setActivePaymentModal(fee)}
+                      className="flex min-h-8 flex-1 items-center justify-center gap-1 rounded-lg bg-indigo-600 px-2 text-[10px] font-semibold text-white shadow-md shadow-indigo-600/30 transition hover:bg-indigo-500"
+                    >
+                      <CreditCard className="h-3.5 w-3.5" />
+                      {isFeeAdministrator ? "Record payment" : "Pay now"}
+                    </button>
+                  </>
+                )}
+              </div>
+            </article>
+          ))
+        )}
+      </section>
+
+      <div className="hidden overflow-hidden rounded-2xl border border-slate-800 bg-slate-900 shadow-xl md:block">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead className="bg-slate-950/80 text-slate-400 border-b border-slate-800 uppercase tracking-wider font-semibold">
@@ -1065,23 +1224,8 @@ export function FeesAndPaymentsView() {
                     <td className="py-3.5 px-4 text-right">
                       {fee.status === "PAID" ? (
                         <button
-                          onClick={() => setPdfLayoutRequest({
-                            title: "Choose the A4 print size",
-                            description: `Download the payment receipt for ${fee.studentName}.`,
-                            onSelect: async (layout) => {
-                              const logoWarning = await downloadFeeDocument(fee, "RECEIPT", layout);
-                              if (logoWarning === false) return;
-                              const pagesPerSheet = layout === "HALF_A4"
-                                ? " half-page format."
-                                : " full-page format.";
-                              setBillToastMessage(
-                                `Receipt downloaded in${pagesPerSheet}${logoWarning ? ` ${logoWarning}` : ""}`,
-                              );
-                              setBillToastIsError(false);
-                              setShowBillToast(true);
-                              setTimeout(() => setShowBillToast(false), 3500);
-                            },
-                          })}
+                          type="button"
+                          onClick={() => requestFeeDocument(fee, "RECEIPT")}
                           className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium border border-slate-700 flex items-center gap-1 ml-auto"
                         >
                           <Receipt className="w-3.5 h-3.5 text-emerald-400" /> Download Receipt
@@ -1090,20 +1234,7 @@ export function FeesAndPaymentsView() {
                         <div className="flex items-center justify-end gap-2">
                           <button
                             type="button"
-                            onClick={() => setPdfLayoutRequest({
-                              title: "Choose the A4 print size",
-                              description: `Download the fee invoice for ${fee.studentName}.`,
-                              onSelect: async (layout) => {
-                                const logoWarning = await downloadFeeDocument(fee, "BILL", layout);
-                                if (logoWarning === false) return;
-                                setBillToastMessage(
-                                  `Fee invoice PDF downloaded.${logoWarning ? ` ${logoWarning}` : ""}`,
-                                );
-                                setBillToastIsError(false);
-                                setShowBillToast(true);
-                                setTimeout(() => setShowBillToast(false), 3500);
-                              },
-                            })}
+                            onClick={() => requestFeeDocument(fee, "BILL")}
                             className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium border border-slate-700 flex items-center gap-1"
                           >
                             <Receipt className="w-3.5 h-3.5 text-indigo-400" /> Invoice PDF

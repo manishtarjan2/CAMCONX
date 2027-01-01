@@ -197,31 +197,31 @@ export function FacultyPortalView() {
   };
 
   return (
-    <div className="space-y-6 animate-fadeIn">
+    <div className="space-y-3 sm:space-y-5 animate-fadeIn">
       {/* Clean Faculty Hero Banner */}
-      <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 relative overflow-hidden">
+      <div className="relative overflow-hidden rounded-2xl border border-slate-800 bg-slate-900 p-3 sm:p-5">
         <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-indigo-500 via-sky-500 to-emerald-500" />
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pt-1">
-          <div className="flex items-center gap-4">
-            <div className="w-14 h-14 rounded-2xl bg-indigo-500/10 border border-indigo-500/30 text-indigo-400 flex items-center justify-center shrink-0">
-              <GraduationCap className="w-7 h-7" />
+        <div className="flex flex-col gap-3 pt-1 sm:gap-4 md:flex-row md:items-center md:justify-between">
+          <div className="flex min-w-0 items-start gap-2.5 sm:items-center sm:gap-4">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-indigo-500/30 bg-indigo-500/10 text-indigo-400 sm:h-14 sm:w-14 sm:rounded-2xl">
+              <GraduationCap className="h-5 w-5 sm:h-7 sm:w-7" />
             </div>
-            <div>
-              <div className="flex items-center gap-2 mb-1 flex-wrap">
-                <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-indigo-500/10 text-indigo-400 border border-indigo-500/20">
+            <div className="min-w-0">
+              <div className="mb-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+                <span className="rounded-full border border-indigo-500/20 bg-indigo-500/10 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-indigo-400 sm:text-[10px]">
                   Faculty Workspace
                 </span>
                 {activeFaculty && (
-                  <span className="font-mono text-xs text-indigo-400 font-bold">
+                  <span className="font-mono text-[10px] font-bold text-indigo-400 sm:text-xs">
                     {activeFaculty.id}
                   </span>
                 )}
-                <span className="text-xs text-slate-400">• {currentInstitution.name}</span>
+                <span className="text-[10px] text-slate-400 sm:text-xs">• {currentInstitution.name}</span>
               </div>
-              <h1 className="text-2xl font-black text-white tracking-tight">
+              <h1 className="text-lg font-black leading-tight tracking-tight text-white sm:text-xl md:text-2xl">
                 {activeFaculty?.name || "Faculty Instruction Hub"}
               </h1>
-              <p className="text-xs text-slate-400 mt-0.5">
+              <p className="mt-0.5 text-[10px] text-slate-400 sm:text-xs">
                 {activeFaculty
                   ? `${activeFaculty.designation} • ${activeFaculty.departmentOrWing}`
                   : "Manage classes, roll-call attendance, homework, and exam marksheets."}
@@ -234,7 +234,7 @@ export function FacultyPortalView() {
               {activeFaculty.assignedSubjects.map((sub, idx) => (
                 <span
                   key={idx}
-                  className="text-[11px] px-2.5 py-1 rounded-lg bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-medium"
+                  className="rounded-lg border border-emerald-500/20 bg-emerald-500/10 px-2 py-0.5 text-[9px] font-medium text-emerald-400 sm:px-2.5 sm:py-1 sm:text-[11px]"
                 >
                   {sub}
                 </span>
@@ -244,25 +244,25 @@ export function FacultyPortalView() {
         </div>
 
         {/* Teacher Quick Overview Strip */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mt-5 pt-5 border-t border-slate-800/80">
+        <div className="mt-3 grid grid-cols-2 gap-2 border-t border-slate-800/80 pt-3 sm:mt-5 sm:gap-3 sm:pt-5 md:grid-cols-4">
           <button
             type="button"
             onClick={() => setActiveSubTab("TIMETABLE")}
-            className="text-left bg-slate-950/60 p-3 rounded-xl border border-slate-800/80 hover:border-indigo-500/40 transition"
+            className="rounded-xl border border-slate-800/80 bg-slate-950/60 p-2.5 text-left transition hover:border-indigo-500/40 sm:p-3"
           >
-            <div className="text-[11px] text-slate-400">Today&apos;s Classes</div>
-            <div className="text-xl font-black text-indigo-400 mt-0.5">
+            <div className="text-[9px] text-slate-400 sm:text-[11px]">Today&apos;s Classes</div>
+            <div className="mt-0.5 text-base font-black text-indigo-400 sm:text-xl">
               {teacherSchedule.length} Periods
             </div>
-            <div className="text-[10px] text-slate-400 truncate">{todayBanner.fullLabel}</div>
+            <div className="truncate text-[9px] text-slate-400 sm:text-[10px]">{todayBanner.fullLabel}</div>
           </button>
 
-          <div className="bg-slate-950/60 p-3 rounded-xl border border-slate-800/80">
-            <div className="text-[11px] text-slate-400">Assigned Classes & Subjects</div>
-            <div className="text-xl font-black text-white mt-0.5">
+          <div className="rounded-xl border border-slate-800/80 bg-slate-950/60 p-2.5 sm:p-3">
+            <div className="text-[9px] text-slate-400 sm:text-[11px]">Assigned Classes & Subjects</div>
+            <div className="mt-0.5 text-base font-black text-white sm:text-xl">
               {activeFaculty?.assignedClassesOrCourses.length || campusClasses.length} Classes
             </div>
-            <div className="text-[10px] text-slate-400">
+            <div className="text-[9px] text-slate-400 sm:text-[10px]">
               {activeFaculty?.assignedSubjects?.length || 0} Subject(s) assigned
             </div>
           </div>
@@ -273,17 +273,17 @@ export function FacultyPortalView() {
               if (openExam) setExamTerm(openExam.name);
               setActiveSubTab("GRADEBOOK");
             }}
-            className="text-left bg-slate-950/60 p-3 rounded-xl border border-slate-800/80 hover:border-indigo-500/40 transition"
+            className="rounded-xl border border-slate-800/80 bg-slate-950/60 p-2.5 text-left transition hover:border-indigo-500/40 sm:p-3"
           >
-            <div className="text-[11px] text-slate-400">Active Exam Marksheets</div>
+            <div className="text-[9px] text-slate-400 sm:text-[11px]">Active Exam Marksheets</div>
             <div
-              className={`text-xl font-black mt-0.5 ${
+              className={`mt-0.5 text-base font-black sm:text-xl ${
                 pendingMarksheetsCount > 0 ? "text-amber-400" : "text-emerald-400"
               }`}
             >
               {pendingMarksheetsCount > 0 ? `${pendingMarksheetsCount} Pending` : "All Submitted"}
             </div>
-            <div className="text-[10px] text-slate-400 truncate">
+            <div className="truncate text-[9px] text-slate-400 sm:text-[10px]">
               {openExam?.name || "No active exam"}
             </div>
           </button>
@@ -291,62 +291,70 @@ export function FacultyPortalView() {
           <button
             type="button"
             onClick={() => setActiveSubTab("NOTICES")}
-            className="text-left bg-slate-950/60 p-3 rounded-xl border border-slate-800/80 hover:border-indigo-500/40 transition"
+            className="rounded-xl border border-slate-800/80 bg-slate-950/60 p-2.5 text-left transition hover:border-indigo-500/40 sm:p-3"
           >
-            <div className="text-[11px] text-slate-400">Campus Notices</div>
-            <div className="text-xl font-black text-sky-400 mt-0.5">
+            <div className="text-[9px] text-slate-400 sm:text-[11px]">Campus Notices</div>
+            <div className="mt-0.5 text-base font-black text-sky-400 sm:text-xl">
               {teacherNotices.length} Active
             </div>
-            <div className="text-[10px] text-slate-400">Circulars & Class Messages</div>
+            <div className="text-[9px] text-slate-400 sm:text-[10px]">Circulars & Class Messages</div>
           </button>
         </div>
       </div>
 
-      {/* Single-Line Teacher Navigation Strip */}
-      <div className="flex items-center gap-2 bg-slate-900 p-1.5 rounded-xl border border-slate-800 overflow-x-auto">
+      {/* Teacher Navigation */}
+      <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-slate-800 bg-slate-900 p-1.5 sm:flex sm:flex-wrap sm:gap-2">
         <button
           type="button"
           onClick={() => setActiveSubTab("TIMETABLE")}
-          className={`px-3.5 py-2 rounded-lg text-xs font-semibold shrink-0 flex items-center gap-1.5 transition ${
+          className={`flex w-full min-w-0 items-center gap-1.5 rounded-lg px-2.5 py-2 text-[10px] font-semibold transition sm:w-auto sm:shrink-0 sm:px-3.5 sm:text-xs ${
             activeSubTab === "TIMETABLE"
               ? "bg-indigo-600 text-white shadow"
               : "text-slate-400 hover:text-white"
           }`}
         >
-          <Calendar className="w-3.5 h-3.5" /> Timetable & Schedule
+          <Calendar className="h-3.5 w-3.5 shrink-0" />
+          <span className="sm:hidden">Schedule</span>
+          <span className="hidden sm:inline">Timetable & Schedule</span>
         </button>
         <button
           type="button"
           onClick={() => setActiveSubTab("ATTENDANCE")}
-          className={`px-3.5 py-2 rounded-lg text-xs font-semibold shrink-0 flex items-center gap-1.5 transition ${
+          className={`flex w-full min-w-0 items-center gap-1.5 rounded-lg px-2.5 py-2 text-[10px] font-semibold transition sm:w-auto sm:shrink-0 sm:px-3.5 sm:text-xs ${
             activeSubTab === "ATTENDANCE"
               ? "bg-indigo-600 text-white shadow"
               : "text-slate-400 hover:text-white"
           }`}
         >
-          <CheckCircle2 className="w-3.5 h-3.5" /> Take Attendance
+          <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+          <span className="sm:hidden">Attendance</span>
+          <span className="hidden sm:inline">Take Attendance</span>
         </button>
         <button
           type="button"
           onClick={() => setActiveSubTab("ASSIGNMENTS")}
-          className={`px-3.5 py-2 rounded-lg text-xs font-semibold shrink-0 flex items-center gap-1.5 transition ${
+          className={`flex w-full min-w-0 items-center gap-1.5 rounded-lg px-2.5 py-2 text-[10px] font-semibold transition sm:w-auto sm:shrink-0 sm:px-3.5 sm:text-xs ${
             activeSubTab === "ASSIGNMENTS"
               ? "bg-indigo-600 text-white shadow"
               : "text-slate-400 hover:text-white"
           }`}
         >
-          <FileText className="w-3.5 h-3.5" /> Assignments & Homework
+          <FileText className="h-3.5 w-3.5 shrink-0" />
+          <span className="sm:hidden">Assignments</span>
+          <span className="hidden sm:inline">Assignments & Homework</span>
         </button>
         <button
           type="button"
           onClick={() => setActiveSubTab("GRADEBOOK")}
-          className={`px-3.5 py-2 rounded-lg text-xs font-semibold shrink-0 flex items-center gap-1.5 transition ${
+          className={`flex w-full min-w-0 items-center gap-1.5 rounded-lg px-2.5 py-2 text-[10px] font-semibold transition sm:w-auto sm:shrink-0 sm:px-3.5 sm:text-xs ${
             activeSubTab === "GRADEBOOK"
               ? "bg-indigo-600 text-white shadow"
               : "text-slate-400 hover:text-white"
           }`}
         >
-          <ClipboardCheck className="w-3.5 h-3.5" /> Exams & Marksheet Upload
+          <ClipboardCheck className="h-3.5 w-3.5 shrink-0" />
+          <span className="sm:hidden">Marksheets</span>
+          <span className="hidden sm:inline">Exams & Marksheet Upload</span>
           {pendingMarksheetsCount > 0 && (
             <span className="ml-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-300">
               {pendingMarksheetsCount}
@@ -356,20 +364,22 @@ export function FacultyPortalView() {
         <button
           type="button"
           onClick={() => setActiveSubTab("NOTICES")}
-          className={`px-3.5 py-2 rounded-lg text-xs font-semibold shrink-0 flex items-center gap-1.5 transition ${
+          className={`flex w-full min-w-0 items-center gap-1.5 rounded-lg px-2.5 py-2 text-[10px] font-semibold transition sm:w-auto sm:shrink-0 sm:px-3.5 sm:text-xs ${
             activeSubTab === "NOTICES"
               ? "bg-indigo-600 text-white shadow"
               : "text-slate-400 hover:text-white"
           }`}
         >
-          <Bell className="w-3.5 h-3.5" /> Notices & Messages ({teacherNotices.length})
+          <Bell className="h-3.5 w-3.5 shrink-0" />
+          <span className="sm:hidden">Notices</span>
+          <span className="hidden sm:inline">Notices & Messages ({teacherNotices.length})</span>
         </button>
       </div>
 
       {/* SUBTAB 1: Timetable & Schedule */}
       {activeSubTab === "TIMETABLE" && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          <div className="lg:col-span-8 bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
+        <div className="grid grid-cols-1 items-start gap-3 sm:gap-6 lg:grid-cols-12">
+          <div className="space-y-3 rounded-2xl border border-slate-800 bg-slate-900 p-3 sm:space-y-4 sm:p-5 lg:col-span-8">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div>
                 <h2 className="text-sm font-bold text-white">
@@ -407,19 +417,19 @@ export function FacultyPortalView() {
               })}
             </div>
 
-            <div className="space-y-2.5">
+            <div className="space-y-2">
               {teacherSchedule.map((slot, i) => (
                 <div
                   key={i}
-                  className="p-3.5 rounded-xl bg-slate-950/60 border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                  className="flex flex-col justify-between gap-2 rounded-xl border border-slate-800 bg-slate-950/60 p-2.5 sm:flex-row sm:items-center sm:gap-3 sm:p-3.5"
                 >
-                  <div className="flex items-center gap-3">
+                  <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
                     <div className="w-9 h-9 rounded-xl bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 flex items-center justify-center font-bold text-xs shrink-0">
                       {i + 1}
                     </div>
-                    <div>
+                    <div className="min-w-0">
                       <div className="font-bold text-sm text-white">{slot.subject}</div>
-                      <div className="text-xs text-slate-400 flex flex-wrap items-center gap-2 mt-0.5">
+                      <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[10px] text-slate-400 sm:gap-2 sm:text-xs">
                         <span className="text-indigo-400 font-medium">
                           {selectedDay.shortDay}, {selectedDay.formattedDate}
                         </span>
@@ -464,9 +474,9 @@ export function FacultyPortalView() {
             </div>
           </div>
 
-          <div className="lg:col-span-4 space-y-4">
+          <div className="space-y-3 sm:space-y-4 lg:col-span-4">
             {openExam && (
-              <div className="bg-slate-900 border-2 border-indigo-500/30 rounded-2xl p-5 space-y-3">
+              <div className="space-y-3 rounded-2xl border-2 border-indigo-500/30 bg-slate-900 p-3 sm:p-5">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-indigo-500/15 text-indigo-400 border border-indigo-500/30">
                     Active Exam Duty
@@ -505,7 +515,7 @@ export function FacultyPortalView() {
               </div>
             )}
 
-            <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-2.5">
+            <div className="space-y-2.5 rounded-2xl border border-slate-800 bg-slate-900 p-3 sm:p-5">
               <div className="flex items-center justify-between">
                 <h3 className="text-sm font-bold text-white flex items-center gap-1.5">
                   <Bell className="w-4 h-4 text-amber-400" />

@@ -1,5 +1,77 @@
 @import "tailwindcss";
 
+.mobile-scroll-row {
+  -webkit-overflow-scrolling: touch;
+  -ms-overflow-style: none;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+
+.mobile-scroll-row::-webkit-scrollbar {
+  display: none;
+}
+
+.mobile-bottom-nav {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 50;
+  width: auto;
+  min-height: 4rem;
+  box-sizing: border-box;
+  background-color: rgba(2, 6, 23, 0.98);
+  border-top: 1px solid #1e293b;
+  box-shadow: 0 -8px 24px rgba(2, 6, 23, 0.28);
+  padding-left: max(0.5rem, env(safe-area-inset-left));
+  padding-right: max(0.5rem, env(safe-area-inset-right));
+  padding-bottom: calc(0.5rem + env(safe-area-inset-bottom));
+}
+
+html[data-theme="light"] .theme-app nav.mobile-bottom-nav {
+  background-color: #e2e8f0 !important;
+  border-top-color: #cbd5e1 !important;
+  box-shadow: 0 -8px 24px rgba(15, 23, 42, 0.16) !important;
+}
+
+.mobile-more-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+}
+
+.mobile-more-panel {
+  position: fixed;
+  right: max(0.75rem, env(safe-area-inset-right));
+  bottom: calc(4rem + 0.75rem + env(safe-area-inset-bottom));
+  z-index: 61;
+  width: min(18rem, calc(100vw - 1.5rem));
+}
+
+.mobile-app-main {
+  padding-bottom: 6rem;
+}
+
+.mobile-app-footer {
+  padding-bottom: 6rem;
+}
+
+@media (max-width: 639px) {
+  .mobile-scroll-row button {
+    min-height: 44px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .mobile-app-main {
+    padding-bottom: 2rem;
+  }
+
+  .mobile-app-footer {
+    padding-bottom: 1.5rem;
+  }
+}
+
 :root {
   --background: #ffffff;
   --foreground: #171717;
