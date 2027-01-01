@@ -4,14 +4,13 @@ import React, { useState } from "react";
 import { usePlatform } from "@/context/platform-context";
 import {
   BookOpen,
+  ArrowLeft,
   FileText,
   Briefcase,
   ShieldAlert,
   Search,
   Plus,
   Building,
-  ChevronDown,
-  ChevronUp,
   Camera,
   Barcode,
 } from "lucide-react";
@@ -51,6 +50,7 @@ export function AdvancedCampusModulesView() {
   const [activeTab, setActiveTab] = useState<"LIBRARY" | "ASSIGNMENTS" | "PLACEMENTS" | "AUDIT">(
     "LIBRARY"
   );
+  const [showStudentCatalogPage, setShowStudentCatalogPage] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<string>("ALL");
   const [libraryNotice, setLibraryNotice] = useState<{
@@ -124,13 +124,6 @@ export function AdvancedCampusModulesView() {
     return sum + Math.max(0, fine - paid);
   }, 0);
   const selectedBorrowerActiveLoans = selectedBorrowerLoans.filter((loan) => !loan.returnedAt);
-  const selectedBorrowerFineDue = selectedBorrowerLoans.reduce((sum, loan) => {
-    const fine = calculateLibraryFine(loan);
-    const paid = fees
-      .filter((fee) => fee.libraryLoanId === loan.id && fee.status === "PAID")
-      .reduce((acc, fee) => acc + fee.amount, 0);
-    return sum + Math.max(0, fine - paid);
-  }, 0);
   const activeStudentLoans = loggedInStudentLoans.filter((loan) => !loan.returnedAt);
   const studentFineDueTotal = loggedInStudentLoans.reduce((sum, loan) => {
     const fine = calculateLibraryFine(loan);
@@ -321,13 +314,19 @@ export function AdvancedCampusModulesView() {
             <h1 className="text-xl sm:text-2xl font-bold text-white tracking-tight">
               {isStudentAccount
                 ? isCollege
-                  ? "📚 Campus Library & Career Opportunities"
-                  : "📚 Campus Library Catalog"
+                  ? showStudentCatalogPage
+                    ? "📚 Browse Books"
+                    : "📚 Your Library & Career Opportunities"
+                  : showStudentCatalogPage
+                    ? "📚 Browse Books"
+                    : "📚 Your Library Account"
                 : "📚 Digital Library, Assignments, Placements & Audit"}
             </h1>
             <p className="text-xs text-slate-400 mt-1">
               {isStudentAccount
-                ? "Borrow available books using your student account. Your issue dates and fines appear in My Student Desk."
+                ? showStudentCatalogPage
+                  ? "Browse the campus catalog. Contact your librarian to borrow a book."
+                  : "View your library activity and fines. Open Browse Books to explore the campus catalog."
                 : "Search student borrowers by ID or QR, issue & return books, manage catalog inventory, and oversee campus drives."}
             </p>
           </div>
@@ -348,7 +347,10 @@ export function AdvancedCampusModulesView() {
         {/* Single-Row Sub-Navigation Tabs */}
         <div className="px-5 sm:px-6 pb-4 pt-1 flex items-center gap-1.5 overflow-x-auto border-t border-slate-800/70 bg-slate-950/40">
           <button
-            onClick={() => setActiveTab("LIBRARY")}
+            onClick={() => {
+              setActiveTab("LIBRARY");
+              if (isStudentAccount) setShowStudentCatalogPage(true);
+            }}
             className={`px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap transition ${
               activeTab === "LIBRARY"
                 ? "bg-indigo-600 text-white shadow"
@@ -400,7 +402,28 @@ export function AdvancedCampusModulesView() {
       {/* 1. DIGITAL LIBRARY */}
       {activeTab === "LIBRARY" && (
         <div className="space-y-4">
-          {isStudentAccount && (
+          {isStudentAccount && showStudentCatalogPage && (
+            <div className="flex flex-col gap-3 rounded-2xl border border-slate-800 bg-slate-900 p-4 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-indigo-300">
+                  Student library
+                </p>
+                <h2 className="mt-1 text-lg font-bold text-white">Browse books</h2>
+                <p className="mt-1 text-xs text-slate-400">
+                  Search the campus catalog by title, author, ISBN, barcode, or shelf.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowStudentCatalogPage(false)}
+                className="inline-flex shrink-0 items-center justify-center gap-2 self-start rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs font-semibold text-slate-200 transition hover:border-indigo-500/50 hover:text-white sm:self-auto"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" />
+                Back to library
+              </button>
+            </div>
+          )}
+          {isStudentAccount && !showStudentCatalogPage && (
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
               <div className="rounded-xl border border-indigo-500/20 bg-slate-900 p-3.5 text-xs">
                 <div className="text-[11px] text-slate-400">Borrowing As</div>
@@ -563,83 +586,19 @@ export function AdvancedCampusModulesView() {
           )}
           {canManageLibrary && !isStudentAccount && libraryWorkspaceMode === "ISSUE" && (
             <div className="space-y-3">
-              <div className="space-y-3 rounded-2xl border border-slate-800 bg-slate-900 p-3.5">
+              <div className="rounded-2xl border border-slate-800 bg-slate-900 p-3.5">
                 <StudentLibraryLookup
                   key={`${currentInstitution.id}-${selectedBorrower?.id || ""}`}
                   students={campusStudents}
                   selectedStudentId={selectedBorrower?.id || ""}
                   onSelectStudent={(student) => setSelectedBorrowerId(student.id)}
                 />
-                {selectedBorrower ? (
-                  <div className="rounded-xl border border-indigo-500/20 bg-slate-950/70 p-3 flex flex-wrap items-center justify-between gap-2.5">
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <div className="w-8 h-8 rounded-full bg-indigo-500/20 border border-indigo-500/30 flex items-center justify-center text-[11px] font-bold text-indigo-400 shrink-0">
-                        {selectedBorrower.fullName
-                          .split(" ")
-                          .map((part) => part[0])
-                          .join("")
-                          .slice(0, 2)
-                          .toUpperCase()}
-                      </div>
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="text-sm font-bold text-white truncate">
-                            {selectedBorrower.fullName}
-                          </span>
-                          <span className="px-1.5 py-0.5 rounded bg-indigo-500/10 border border-indigo-500/20 font-mono text-[10px] text-indigo-400">
-                            {selectedBorrower.id}
-                          </span>
-                          <span className="text-[10px] text-slate-400 font-mono">
-                            Roll: {selectedBorrower.rollNo}
-                          </span>
-                        </div>
-                        <div className="text-[11px] text-slate-400">
-                          {selectedBorrower.currentProgramOrClass} • Attendance:{" "}
-                          <strong className="text-slate-200">{selectedBorrower.attendancePercentage}%</strong>{" "}
-                          • Fee: <strong className="text-slate-200">{selectedBorrower.feeStatus}</strong>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-1.5 shrink-0">
-                      <span
-                        className={`px-2 py-0.5 rounded-md text-[10px] font-semibold border ${
-                          selectedBorrowerActiveLoans.length > 0
-                            ? "bg-indigo-500/10 text-indigo-400 border-indigo-500/20"
-                            : "bg-slate-900 text-slate-400 border-slate-800"
-                        }`}
-                      >
-                        📖 {selectedBorrowerActiveLoans.length} Issued
-                      </span>
-                      {selectedBorrowerFineDue > 0 && (
-                        <span className="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-rose-500/10 text-rose-400 border border-rose-500/20">
-                          Charges: ₹{selectedBorrowerFineDue.toLocaleString("en-IN")}
-                        </span>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => setShowFullBorrowerProfile((prev) => !prev)}
-                        className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-900 border border-slate-800 text-[11px] font-semibold text-slate-300 hover:text-white"
-                      >
-                        {showFullBorrowerProfile ? (
-                          <>
-                            <ChevronUp className="w-3 h-3" /> Hide Profile
-                          </>
-                        ) : (
-                          <>
-                            <ChevronDown className="w-3 h-3" /> Details
-                          </>
-                        )}
-                      </button>
-                    </div>
-                  </div>
-                ) : (
-                  <p className="text-xs text-slate-400">
+                {!selectedBorrower && (
+                  <p className="mt-2 text-xs text-slate-400">
                     Search for a student or scan their QR ID to issue books or view their loan history.
                   </p>
                 )}
               </div>
-
               {selectedBorrower && (
                 <StudentLibraryRecord
                   student={selectedBorrower}
@@ -648,11 +607,12 @@ export function AdvancedCampusModulesView() {
                   fees={fees}
                   onReturnBook={handleStaffReturn}
                   hideProfileDetails={!showFullBorrowerProfile}
+                  onToggleProfileDetails={() => setShowFullBorrowerProfile((prev) => !prev)}
                 />
               )}
             </div>
           )}
-          {(isStudentAccount || libraryWorkspaceMode === "SHELF") && (
+          {((isStudentAccount && showStudentCatalogPage) || (!isStudentAccount && libraryWorkspaceMode === "SHELF")) && (
             <>
               <div className="space-y-3 rounded-xl border border-slate-800 bg-slate-900 p-3.5">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -791,21 +751,15 @@ export function AdvancedCampusModulesView() {
                           <span className="px-2.5 py-1.5 rounded-lg bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 text-[11px] font-semibold">
                             Issued • Due {new Date(`${activeLoanForBorrower.dueDate}T00:00:00`).toLocaleDateString()}
                           </span>
-                        ) : (
+                        ) : !isStudentAccount && (
                           <button
-                            disabled={
-                              book.availableCopies === 0 ||
-                              (isStudentAccount && !loggedInStudent) ||
-                              (!isStudentAccount && (!canManageLibrary || !selectedBorrower))
-                            }
+                            disabled={book.availableCopies === 0 || !canManageLibrary || !selectedBorrower}
                             onClick={() => handleStudentBookIssue(book.id, book.title)}
                             className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 text-white text-xs font-semibold shadow"
                           >
-                            {isStudentAccount
-                              ? "Issue Book"
-                              : selectedBorrower
-                                ? `Issue to ${selectedBorrower.fullName.split(" ")[0]}`
-                                : "Select Student"}
+                            {selectedBorrower
+                              ? `Issue to ${selectedBorrower.fullName.split(" ")[0]}`
+                              : "Select Student"}
                           </button>
                         )}
                       </div>
@@ -820,7 +774,7 @@ export function AdvancedCampusModulesView() {
               </div>
             </>
           )}
-          {isStudentAccount && loggedInStudent && (
+          {isStudentAccount && !showStudentCatalogPage && loggedInStudent && (
             <StudentLibraryRecord
               student={loggedInStudent}
               loans={loggedInStudentLoans}

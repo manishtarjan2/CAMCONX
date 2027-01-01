@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "CAMCONX — One Console. Every Campus.",
+  title: "CampconX Education Tech — One Console. Every Campus.",
   description: "Unified Digital Education OS & Multi-Tenant Campus Management System for Schools and Colleges",
 };
 

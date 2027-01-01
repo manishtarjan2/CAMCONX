@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { PlatformProvider, usePlatform } from "@/context/platform-context";
+import { CampconXLogo } from "@/components/campconx-logo";
 import { PlatformLandingHubView } from "@/components/platform-landing-hub-view";
 import { CampusDashboardOverview } from "@/components/campus-dashboard-overview";
 import { AcademicPassportView } from "@/components/academic-passport-view";
@@ -30,6 +31,7 @@ import {
   Sliders,
   LogIn,
   LogOut,
+  ChevronDown,
   Users,
   Sun,
   Moon,
@@ -129,29 +131,19 @@ function MainPlatformApp() {
   return (
     <div className="min-h-screen flex flex-col bg-slate-950 text-slate-100 theme-app">
       {/* Top Universal Navbar: 2-Tier Smart Layout */}
-      <header className="sticky top-0 z-40 bg-slate-900/95 backdrop-blur-xl border-b border-slate-800 shadow-xl">
+      <header className="sticky top-0 z-40 bg-slate-900/95 border-b border-slate-800 shadow-xl">
         {/* Tier 1: Platform Brand & User Workspace Controls */}
         <div className="border-b border-slate-800/80">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-14 flex items-center justify-between gap-4">
             {/* Brand Logo */}
             <div
               onClick={() => setActiveTab(currentUser ? "DASHBOARD" : "PLATFORM")}
-              className="flex items-center gap-3 cursor-pointer group"
+              className="flex items-center gap-2 cursor-pointer group"
             >
-              <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-indigo-600 to-sky-500 flex items-center justify-center font-black text-white shadow-lg shadow-indigo-600/30 text-base group-hover:scale-105 transition">
-                CX
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="font-extrabold text-lg tracking-tight text-white group-hover:text-indigo-400 transition">
-                  CAMCONX
-                </span>
-                <span className="text-[10px] px-2 py-0.5 rounded-full bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 font-bold uppercase tracking-wider">
-                  DEMO
-                </span>
-                <span className="text-[11px] text-slate-400 font-medium hidden sm:inline border-l border-slate-700/80 pl-2">
-                  One Console. Every Campus.
-                </span>
-              </div>
+              <CampconXLogo className="h-10 w-[7.5rem] shrink-0 rounded-md sm:h-12 sm:w-36 md:h-14 md:w-[10.5rem]" />
+              <span className="hidden rounded-full border border-indigo-500/20 bg-indigo-500/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-indigo-400 sm:inline-flex">
+                Demo
+              </span>
             </div>
 
             {/* Right Action Bar: Profile & Controls */}
@@ -166,29 +158,44 @@ function MainPlatformApp() {
                 {theme === "light" ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
               </button>
               {currentUser && activeTab === "PLATFORM_ADMIN" ? null : currentUser ? (
-                <div className="flex items-center gap-2 bg-slate-950/80 px-2.5 py-1 rounded-xl border border-slate-800">
-                  <div className="w-6 h-6 rounded-lg bg-indigo-600/30 border border-indigo-500/40 text-indigo-300 flex items-center justify-center font-bold text-[10px] uppercase">
-                    {currentUser.role === "SUPER_ADMIN" ? "PA" : currentUser.role === "INSTITUTION_ADMIN" ? "AD" : currentUser.role === "FACULTY" ? "FA" : currentUser.role === "LIBRARIAN" ? "LB" : "ST"}
-                  </div>
-                  <div className="flex flex-col text-right hidden sm:block">
-                    <span className="text-xs font-semibold text-white max-w-[120px] truncate leading-tight">
-                      {currentUser.fullName}
-                    </span>
-                    <span className="text-[9px] font-mono text-indigo-400">
-                      {currentUser.camId}
-                    </span>
-                  </div>
-                  <button
-                    onClick={() => {
-                      logoutUser();
-                      setActiveTab("PLATFORM");
-                    }}
-                    title="Sign Out"
-                    className="p-1 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 transition"
+                <details className="group relative">
+                  <summary
+                    aria-label="Open profile menu"
+                    className="flex cursor-pointer list-none items-center gap-2 rounded-xl border border-slate-800 bg-slate-950/80 px-2.5 py-1.5 transition hover:border-indigo-500/40 hover:bg-slate-900 [&::-webkit-details-marker]:hidden"
                   >
-                    <LogOut className="w-3.5 h-3.5" />
-                  </button>
-                </div>
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-indigo-500/40 bg-indigo-600/30 text-[10px] font-bold uppercase text-indigo-300">
+                      {currentUser.role === "SUPER_ADMIN" ? "PA" : currentUser.role === "INSTITUTION_ADMIN" ? "AD" : currentUser.role === "FACULTY" ? "FA" : currentUser.role === "LIBRARIAN" ? "LB" : "ST"}
+                    </span>
+                    <span className="hidden min-w-0 flex-col text-right sm:flex">
+                      <span className="max-w-[120px] truncate text-xs font-semibold leading-tight text-white">
+                        {currentUser.fullName}
+                      </span>
+                      <span className="truncate font-mono text-[9px] text-indigo-400">
+                        {currentUser.camId}
+                      </span>
+                    </span>
+                    <ChevronDown className="h-3.5 w-3.5 shrink-0 text-slate-400 transition group-open:rotate-180" />
+                  </summary>
+                  <div className="absolute right-0 top-full z-50 mt-2 w-72 rounded-2xl border border-slate-700 bg-slate-900 p-3 text-left shadow-2xl">
+                    <div className="border-b border-slate-800 px-2 pb-3">
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-indigo-300">Profile</p>
+                      <p className="mt-1 truncate text-sm font-semibold text-white">{currentUser.fullName}</p>
+                      <p className="mt-0.5 truncate font-mono text-[10px] text-slate-400">{currentUser.camId}</p>
+                      <p className="mt-1 truncate text-[11px] text-slate-400">{currentUser.email}</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        logoutUser();
+                        setActiveTab("PLATFORM");
+                      }}
+                      className="mt-2 flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-semibold text-rose-300 transition hover:bg-rose-500/10 hover:text-rose-200"
+                    >
+                      <LogOut className="h-4 w-4" />
+                      Log out
+                    </button>
+                  </div>
+                </details>
               ) : (
                 <button
                   onClick={() => handleOpenLoginWithIdentifier()}
@@ -198,7 +205,6 @@ function MainPlatformApp() {
                   <span>Log In</span>
                 </button>
               )}
-
             </div>
           </div>
         </div>
@@ -843,7 +849,7 @@ function MainPlatformApp() {
       <footer className="bg-slate-900/60 border-t border-slate-800/80 py-6 text-center text-xs text-slate-500">
         <div className="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-2">
           <div>
-            <strong>CAMCONX</strong> — One Console. Every Campus. &copy; 2026. All rights reserved.
+            <strong>CampconX Education Tech</strong> — One Console. Every Campus. &copy; 2026. All rights reserved.
           </div>
           <div className="flex flex-wrap items-center justify-center gap-3 text-slate-400">
             <span>Campus Operations</span>

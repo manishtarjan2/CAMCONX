@@ -1,7 +1,17 @@
 "use client";
 
 import { useState } from "react";
-import { Barcode, Search } from "lucide-react";
+import type { ReactNode } from "react";
+import {
+  BadgeCheck,
+  Barcode,
+  BookCopy,
+  BookOpen,
+  ChevronDown,
+  ChevronUp,
+  CircleDollarSign,
+  Search,
+} from "lucide-react";
 import type { FeeTransaction, LibraryBook, LibraryLoan, StudentRecord } from "@/types/campus";
 import { calculateLibraryFine } from "@/lib/library";
 import { StudentIdScanner } from "@/components/student-id-scanner";
@@ -142,6 +152,8 @@ export function StudentLibraryRecord({
   fees,
   onReturnBook,
   hideProfileDetails = false,
+  onToggleProfileDetails,
+  children,
 }: {
   student: StudentRecord;
   loans: LibraryLoan[];
@@ -149,13 +161,21 @@ export function StudentLibraryRecord({
   fees: FeeTransaction[];
   onReturnBook?: (loanId: string, title: string) => void;
   hideProfileDetails?: boolean;
+  onToggleProfileDetails?: () => void;
+  children?: ReactNode;
 }) {
   const sortedLoans = [...loans].sort((a, b) => b.issuedAt.localeCompare(a.issuedAt));
   const formatDate = (date: string) =>
     new Date(`${date.slice(0, 10)}T00:00:00`).toLocaleDateString();
 
   const activeLoansCount = sortedLoans.filter((loan) => !loan.returnedAt).length;
-  const returnedLoansCount = sortedLoans.length - activeLoansCount;
+  const studentInitials = student.fullName
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((part) => part[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase();
   const fineSummary = sortedLoans.reduce(
     (acc, loan) => {
       const fine = calculateLibraryFine(loan);
@@ -171,59 +191,86 @@ export function StudentLibraryRecord({
   );
 
   return (
-    <section className="space-y-3 rounded-2xl border border-slate-800 bg-slate-900 p-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h2 className="text-sm font-bold text-white">
-            {hideProfileDetails ? "Books on Loan & Late Charges" : "Student Profile, Loans & Late Charges"}
-          </h2>
-          <p className="mt-0.5 text-[11px] text-slate-400">
-            {student.fullName} ({student.id}) • ₹5/day overdue rate (cap ₹150)
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-mono">
-          <span className="px-2 py-0.5 rounded-md bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 font-semibold">
-            {activeLoansCount} On Loan
-          </span>
-          <span className="px-2 py-0.5 rounded-md bg-slate-950 border border-slate-800 text-slate-300">
-            {returnedLoansCount} Returned
-          </span>
-          <span
-            className={`px-2 py-0.5 rounded-md border font-semibold ${
-              fineSummary.dueFine > 0
-                ? "bg-rose-500/10 border-rose-500/30 text-rose-400"
-                : "bg-emerald-500/10 border-emerald-500/20 text-emerald-400"
-            }`}
-          >
-            Charges Due: ₹{fineSummary.dueFine.toLocaleString("en-IN")}
-          </span>
-        </div>
-      </div>
-
-      {/* Compact Books Loan & Charges Summary Strip */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-        <div className="rounded-lg border border-slate-800 bg-slate-950/70 px-3 py-2">
-          <div className="text-[10px] text-slate-400">Books on Loan</div>
-          <div className="font-bold text-white font-mono mt-0.5">{activeLoansCount} Active</div>
-        </div>
-        <div className="rounded-lg border border-slate-800 bg-slate-950/70 px-3 py-2">
-          <div className="text-[10px] text-slate-400">Total Issues</div>
-          <div className="font-bold text-slate-200 font-mono mt-0.5">{sortedLoans.length} Records</div>
-        </div>
-        <div className="rounded-lg border border-slate-800 bg-slate-950/70 px-3 py-2">
-          <div className="text-[10px] text-slate-400">Late Charges Due</div>
-          <div
-            className={`font-bold font-mono mt-0.5 ${
-              fineSummary.dueFine > 0 ? "text-rose-400" : "text-emerald-400"
-            }`}
-          >
-            ₹{fineSummary.dueFine.toLocaleString("en-IN")}
+    <section className="space-y-3 rounded-2xl border border-slate-800 bg-slate-900 p-3 sm:p-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="flex min-w-0 items-start gap-3">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-indigo-400/20 bg-indigo-500/10 text-xs font-bold text-indigo-300">
+            {studentInitials}
+          </div>
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-sm font-bold text-white">
+                {hideProfileDetails ? "Library Record" : "Student Profile & Library Record"}
+              </h2>
+              <span className="rounded-full border border-indigo-400/20 bg-indigo-500/10 px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-indigo-300">
+                Student
+              </span>
+            </div>
+            <p className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px]">
+              <span className="font-semibold text-white">{student.fullName}</span>
+              <span className="font-mono text-indigo-300">{student.id}</span>
+              <span className="text-slate-400">Roll {student.rollNo}</span>
+              <span className="text-slate-400">{student.currentProgramOrClass}</span>
+            </p>
+            <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[10px]">
+              <span className="rounded-full border border-sky-400/20 bg-sky-500/10 px-2 py-0.5 text-sky-300">
+                Attendance {student.attendancePercentage}%
+              </span>
+              <span className={`rounded-full border px-2 py-0.5 ${
+                student.feeStatus === "PAID"
+                  ? "border-emerald-400/20 bg-emerald-500/10 text-emerald-300"
+                  : "border-amber-400/20 bg-amber-500/10 text-amber-300"
+              }`}>
+                Fee {student.feeStatus}
+              </span>
+              <span className="text-slate-500">Late fee ₹5/day · max ₹150</span>
+            </div>
           </div>
         </div>
-        <div className="rounded-lg border border-slate-800 bg-slate-950/70 px-3 py-2">
-          <div className="text-[10px] text-slate-400">Charges Paid</div>
-          <div className="font-bold text-emerald-400 font-mono mt-0.5">
-            ₹{fineSummary.paidFine.toLocaleString("en-IN")}
+        {onToggleProfileDetails && (
+          <button
+            type="button"
+            aria-expanded={!hideProfileDetails}
+            onClick={onToggleProfileDetails}
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-[11px] font-semibold text-slate-300 transition hover:border-indigo-500/40 hover:text-white"
+          >
+            {hideProfileDetails ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronUp className="h-3.5 w-3.5" />}
+            {hideProfileDetails ? "Details" : "Hide details"}
+          </button>
+        )}
+      </div>
+
+      <div className="grid grid-cols-2 gap-2 text-[10px] sm:grid-cols-4">
+        <div className="flex min-w-0 items-center gap-2.5 rounded-xl border border-slate-800 bg-slate-950/50 px-3 py-2.5">
+          <BookOpen className="h-4 w-4 shrink-0 text-indigo-300" />
+          <div className="min-w-0">
+            <div className="text-slate-400">Books on loan</div>
+            <div className="mt-0.5 font-mono font-bold text-white">{activeLoansCount} active</div>
+          </div>
+        </div>
+        <div className="flex min-w-0 items-center gap-2.5 rounded-xl border border-slate-800 bg-slate-950/50 px-3 py-2.5">
+          <BookCopy className="h-4 w-4 shrink-0 text-slate-300" />
+          <div className="min-w-0">
+            <div className="text-slate-400">Total issues</div>
+            <div className="mt-0.5 font-mono font-bold text-slate-200">{sortedLoans.length} records</div>
+          </div>
+        </div>
+        <div className="flex min-w-0 items-center gap-2.5 rounded-xl border border-slate-800 bg-slate-950/50 px-3 py-2.5">
+          <CircleDollarSign className={`h-4 w-4 shrink-0 ${
+            fineSummary.dueFine > 0 ? "text-rose-400" : "text-emerald-400"
+          }`} />
+          <div className="min-w-0">
+            <div className="text-slate-400">Late charges due</div>
+            <div className={`mt-0.5 font-mono font-bold ${
+              fineSummary.dueFine > 0 ? "text-rose-400" : "text-emerald-400"
+            }`}>₹{fineSummary.dueFine.toLocaleString("en-IN")}</div>
+          </div>
+        </div>
+        <div className="flex min-w-0 items-center gap-2.5 rounded-xl border border-slate-800 bg-slate-950/50 px-3 py-2.5">
+          <BadgeCheck className="h-4 w-4 shrink-0 text-emerald-400" />
+          <div className="min-w-0">
+            <div className="text-slate-400">Charges paid</div>
+            <div className="mt-0.5 font-mono font-bold text-emerald-400">₹{fineSummary.paidFine.toLocaleString("en-IN")}</div>
           </div>
         </div>
       </div>
@@ -255,17 +302,30 @@ export function StudentLibraryRecord({
         </div>
       )}
 
-      <div className={`space-y-2 ${hideProfileDetails ? "" : "border-t border-slate-800 pt-4"}`}>
-        <div className="flex items-center justify-between">
-          <h3 className="text-xs font-bold text-white">Book Issues ({sortedLoans.length})</h3>
-          <span className="text-[10px] text-slate-400">
-            {sortedLoans.filter((loan) => !loan.returnedAt).length} currently on loan
+      {children}
+
+      <div className="space-y-2 border-t border-slate-800 pt-3">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <BookOpen className="h-4 w-4 text-indigo-300" />
+            <h3 className="text-xs font-bold text-white">Book issues</h3>
+          </div>
+          <span className="rounded-full border border-slate-700 bg-slate-950/70 px-2.5 py-1 text-[10px] font-medium text-slate-300">
+            {activeLoansCount} currently on loan
           </span>
         </div>
         {sortedLoans.length === 0 ? (
-          <p className="rounded-lg border border-slate-800 bg-slate-950/70 p-3 text-xs text-slate-400">
-            No book issue history for this student.
-          </p>
+          <div className="flex items-center gap-3 rounded-xl border border-dashed border-slate-700 bg-slate-950/30 px-3 py-3">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-800/80 text-slate-400">
+              <BookOpen className="h-4 w-4" />
+            </div>
+            <div>
+              <p className="text-xs font-semibold text-slate-300">No book issues yet</p>
+              <p className="mt-0.5 text-[10px] text-slate-500">
+                Issued books and their return status will appear here.
+              </p>
+            </div>
+          </div>
         ) : (
           sortedLoans.map((loan) => {
             const book = libraryBooks.find((item) => item.id === loan.bookId);

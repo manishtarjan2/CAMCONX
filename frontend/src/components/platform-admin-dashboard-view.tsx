@@ -22,6 +22,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { usePlatform } from "@/context/platform-context";
+import { CampconXLogo } from "@/components/campconx-logo";
 import { formatCurrency } from "@/lib/utils";
 import { getPlatformBillingPeriod } from "@/lib/platform-billing";
 import type {
@@ -339,14 +340,9 @@ export function PlatformAdminDashboardView({ onLogout }: { onLogout: () => void 
     <div className="platform-admin space-y-6">
       <div className="grid items-start gap-5 min-[600px]:grid-cols-[14rem_minmax(0,1fr)]">
         <aside className="flex flex-col rounded-2xl border border-slate-800 bg-slate-900 p-3 min-[600px]:sticky min-[600px]:top-28 min-[600px]:h-[calc(100vh-8rem)] min-[600px]:min-h-[18rem] min-[600px]:overflow-hidden">
-          <div className="mb-3 flex shrink-0 items-center gap-2 border-b border-slate-800 px-2 pb-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-tr from-indigo-600 to-sky-500 text-sm font-black text-white shadow-lg shadow-indigo-600/30">
-              CX
-            </div>
-            <div className="min-w-0">
-              <p className="truncate text-sm font-extrabold tracking-tight text-white">CAMCONX</p>
-              <p className="text-[9px] font-bold uppercase tracking-wider text-indigo-400">Admin Console</p>
-            </div>
+          <div className="mb-3 flex shrink-0 flex-col items-center gap-1 border-b border-slate-800 px-2 pb-3">
+            <CampconXLogo className="h-14 w-[10.5rem] max-w-full rounded-lg" />
+            <p className="text-[9px] font-bold uppercase tracking-wider text-indigo-400">Admin Console</p>
           </div>
           <nav aria-label="Platform admin sections" className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto">
             {adminSections.map(({ id, label, Icon }) => (
