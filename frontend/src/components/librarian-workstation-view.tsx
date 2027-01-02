@@ -264,7 +264,7 @@ export function LibrarianWorkstationView() {
               </span>
             </div>
             <h1 className="text-lg sm:text-xl font-extrabold text-white tracking-tight leading-snug">
-              📚 Campus Library &amp; Circulation Console
+              Library
             </h1>
           </div>
 

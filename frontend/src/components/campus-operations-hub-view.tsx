@@ -16,6 +16,7 @@ import {
 import confetti from "canvas-confetti";
 import type { AdmissionInquiry, TransportRoute } from "@/types/campus";
 import { StudentAdmissionModal } from "./student-admission-modal";
+import { HostelWardenView } from "./hostel-warden-view";
 
 export function CampusOperationsHubView() {
   const {
@@ -28,7 +29,6 @@ export function CampusOperationsHubView() {
     addTransportRoute,
     updateTransportRouteStatus,
     adjustTransportRouteSeats,
-    hostelBlocks,
   } = usePlatform();
 
   const isTransportManager = currentUser?.role === "TRANSPORT_MANAGER";
@@ -161,7 +161,7 @@ export function CampusOperationsHubView() {
                     : "text-slate-400 hover:text-white"
                 }`}
               >
-                <UserPlus className="w-3.5 h-3.5" /> Admissions Funnel
+                <UserPlus className="w-3.5 h-3.5" /> Admissions
               </button>
               <button
                 onClick={() => setSelectedSubTab("TRANSPORT")}
@@ -447,63 +447,7 @@ export function CampusOperationsHubView() {
       )}
 
       {/* HOSTEL RESIDENCIES */}
-      {activeSubTab === "HOSTEL" && (
-        <div className="space-y-4">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {hostelBlocks.map((block) => (
-              <div
-                key={block.id}
-                className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4 shadow-sm"
-              >
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <div className="p-2 rounded-xl bg-indigo-500/10 text-indigo-400">
-                      <Home className="w-5 h-5" />
-                    </div>
-                    <div>
-                      <div className="font-bold text-white text-base">{block.blockName}</div>
-                      <div className="text-xs text-slate-400">Residential Block for {block.type}</div>
-                    </div>
-                  </div>
-                  <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 font-mono">
-                    {block.type.toUpperCase()} RESIDENCE
-                  </span>
-                </div>
-
-                <div className="grid grid-cols-2 gap-2 text-xs py-2 border-y border-slate-800/80">
-                  <div>
-                    <span className="text-slate-400">Occupancy: </span>
-                    <span className="text-slate-200 font-bold">
-                      {block.occupiedRooms} / {block.totalRooms} Rooms
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-slate-400">Bed Allocation: </span>
-                    <span className="text-emerald-400 font-bold">
-                      {block.allocatedBeds} / {block.totalBeds} Beds ({Math.round((block.allocatedBeds / block.totalBeds) * 100)}%)
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-slate-400">Resident Warden: </span>
-                    <span className="text-slate-200">{block.wardenName}</span>
-                  </div>
-                  <div>
-                    <span className="text-slate-400">Warden Phone: </span>
-                    <span className="text-slate-200 font-mono">{block.wardenContact}</span>
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-between pt-1">
-                  <span className="text-xs text-slate-400">Monthly Hostel Fee:</span>
-                  <span className="text-sm font-bold text-white font-mono">
-                    ₹{block.monthlyFee.toLocaleString()}/mo
-                  </span>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
+      {activeSubTab === "HOSTEL" && <HostelWardenView key={currentInstitution.id} />}
 
       {/* New Applicant Modal */}
       {isNewApplicantModalOpen && (

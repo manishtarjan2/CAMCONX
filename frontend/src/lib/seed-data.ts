@@ -584,6 +584,7 @@ export const INITIAL_ROUTES: TransportRoute[] = [
 export const INITIAL_HOSTELS: HostelBlock[] = [
   {
     id: "CAM-HST-000001",
+    institutionId: "CAM-INS-000001",
     blockName: "Aryabhatta Hostel Block A (Boys)",
     type: "Boys",
     wardenName: "Col. Sanjeev Varma (Retd.)",
@@ -598,6 +599,7 @@ export const INITIAL_HOSTELS: HostelBlock[] = [
   },
   {
     id: "CAM-HST-000002",
+    institutionId: "CAM-INS-000002",
     blockName: "Gargi Girls Residence Wing",
     type: "Girls",
     wardenName: "Dr. K. S. Murthy",

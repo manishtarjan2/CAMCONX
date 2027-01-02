@@ -99,21 +99,26 @@ export function HostelWardenView() {
   const {
     institutions,
     currentInstitution,
+    currentUser,
     selectInstitution,
     students,
-    hostelBlocks,
+    hostelBlocks: allHostelBlocks,
     hostelAllocations,
     allotHostelRoom,
     vacateHostelRoom,
     addHostelBlock,
   } = usePlatform();
 
+  const hostelBlocks = allHostelBlocks.filter(
+    (block) => block.institutionId === currentInstitution.id
+  );
   const campusStudents = students.filter(
     (student) => student.currentInstitutionId === currentInstitution.id
   );
   const activeAllocations = hostelAllocations.filter(
     (item) => item.institutionId === currentInstitution.id && item.status === "ACTIVE"
   );
+  const isInstitutionAdmin = currentUser?.role === "INSTITUTION_ADMIN";
 
   const [activeTab, setActiveTab] = useState<"ALLOTMENT" | "DIRECTORY">("ALLOTMENT");
   const [notice, setNotice] = useState<{ message: string; tone: "success" | "error" } | null>(null);
@@ -195,7 +200,10 @@ export function HostelWardenView() {
   const handleCampusChange = (institutionId: string) => {
     selectInstitution(institutionId);
     const firstStudent = students.find((s) => s.currentInstitutionId === institutionId);
+    const firstBlock = allHostelBlocks.find((block) => block.institutionId === institutionId);
     setSelectedStudentId(firstStudent?.id || "");
+    setSelectedBlockId(firstBlock?.id || "");
+    setMonthlyFee(String(firstBlock?.monthlyFee || 12500));
     setNotice(null);
   };
 
@@ -293,14 +301,14 @@ export function HostelWardenView() {
           <div>
             <div className="flex flex-wrap items-center gap-2 mb-2">
               <span className="px-2.5 py-0.5 rounded-full bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 text-xs font-mono font-semibold flex items-center gap-1.5">
-                <Home className="w-3.5 h-3.5" /> 🏠 HOSTEL WARDEN WORKSTATION
+                <Home className="w-3.5 h-3.5" /> 🏠 {isInstitutionAdmin ? "HOSTEL MANAGEMENT" : "HOSTEL WARDEN WORKSTATION"}
               </span>
               <span className="text-xs px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-300 font-mono">
                 {currentInstitution.name}
               </span>
             </div>
             <h1 className="text-2xl font-extrabold text-white tracking-tight">
-              🏠 Hostel Room, Floor &amp; Bed Allotment Console
+              {isInstitutionAdmin ? "Hostel Management" : "🏠 Hostel Room, Floor &amp; Bed Allotment Console"}
             </h1>
             <p className="text-xs md:text-sm text-slate-400 mt-1">
               Allot rooms by wing, floor, room number &amp; bed slot, manage mess plans, transfer residents, and download hostel passes.
@@ -308,25 +316,27 @@ export function HostelWardenView() {
           </div>
 
           <div className="flex flex-col sm:flex-row sm:items-end gap-3 shrink-0">
-            <div className="space-y-1">
-              <label htmlFor="hostel-campus-select" className="text-[11px] font-semibold text-slate-400 block">
-                🏫 Active Campus
-              </label>
-              <select
-                id="hostel-campus-select"
-                value={currentInstitution.id}
-                onChange={(event) => handleCampusChange(event.target.value)}
-                className="w-full sm:max-w-xs px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-white text-xs"
-              >
-                {institutions
-                  .filter((ins) => ins.status === "ACTIVE")
-                  .map((ins) => (
-                    <option key={ins.id} value={ins.id}>
-                      {ins.displayName} ({ins.type})
-                    </option>
-                  ))}
-              </select>
-            </div>
+            {!isInstitutionAdmin && (
+              <div className="space-y-1">
+                <label htmlFor="hostel-campus-select" className="text-[11px] font-semibold text-slate-400 block">
+                  🏫 Active Campus
+                </label>
+                <select
+                  id="hostel-campus-select"
+                  value={currentInstitution.id}
+                  onChange={(event) => handleCampusChange(event.target.value)}
+                  className="w-full sm:max-w-xs px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-white text-xs"
+                >
+                  {institutions
+                    .filter((ins) => ins.status === "ACTIVE")
+                    .map((ins) => (
+                      <option key={ins.id} value={ins.id}>
+                        {ins.displayName} ({ins.type})
+                      </option>
+                    ))}
+                </select>
+              </div>
+            )}
             <button
               type="button"
               onClick={() => setIsAddBlockOpen(true)}
