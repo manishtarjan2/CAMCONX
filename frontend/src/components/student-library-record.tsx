@@ -79,7 +79,7 @@ export function StudentLibraryLookup({
       <label htmlFor="student-library-search" className="block text-xs font-semibold text-slate-300">
         Search student by name, ID, or roll number
       </label>
-      <div className="flex flex-col sm:flex-row gap-2">
+      <div className="flex min-w-0 items-center gap-2">
         <div className="relative min-w-0 flex-1">
           <input
             id="student-library-search"
@@ -108,7 +108,7 @@ export function StudentLibraryLookup({
         <button
           type="button"
           onClick={findStudent}
-          className="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold flex items-center justify-center gap-1.5 shrink-0"
+          className="shrink-0 rounded-lg bg-slate-800 px-2.5 py-2 text-xs font-semibold text-white transition hover:bg-slate-700 flex items-center justify-center gap-1.5 sm:px-3"
         >
           <Search className="h-3.5 w-3.5" /> Find Student
         </button>
@@ -240,37 +240,37 @@ export function StudentLibraryRecord({
         )}
       </div>
 
-      <div className="grid grid-cols-2 gap-1.5 text-[9px] sm:gap-2 sm:text-[10px] sm:grid-cols-4">
-        <div className="flex min-w-0 items-center gap-2 rounded-lg border border-slate-800 bg-slate-950/50 px-2 py-2 sm:gap-2.5 sm:rounded-xl sm:px-3 sm:py-2.5">
-          <BookOpen className="h-3.5 w-3.5 shrink-0 text-indigo-300 sm:h-4 sm:w-4" />
+      <div className="grid grid-cols-4 gap-1 text-[8px] sm:gap-2 sm:text-[10px]">
+        <div className="flex min-w-0 flex-col items-start gap-1 rounded-lg border border-slate-800 bg-slate-950/50 px-1.5 py-1.5 sm:flex-row sm:items-center sm:gap-2.5 sm:rounded-xl sm:px-3 sm:py-2.5">
+          <BookOpen className="h-3 w-3 shrink-0 text-indigo-300 sm:h-4 sm:w-4" />
           <div className="min-w-0">
-            <div className="text-slate-400">Books on loan</div>
-            <div className="mt-0.5 font-mono font-bold text-white">{activeLoansCount} active</div>
+            <div className="leading-tight text-slate-400">Books on loan</div>
+            <div className="mt-0.5 text-[9px] font-mono font-bold text-white sm:text-[10px]">{activeLoansCount} active</div>
           </div>
         </div>
-        <div className="flex min-w-0 items-center gap-2 rounded-lg border border-slate-800 bg-slate-950/50 px-2 py-2 sm:gap-2.5 sm:rounded-xl sm:px-3 sm:py-2.5">
-          <BookCopy className="h-3.5 w-3.5 shrink-0 text-slate-300 sm:h-4 sm:w-4" />
+        <div className="flex min-w-0 flex-col items-start gap-1 rounded-lg border border-slate-800 bg-slate-950/50 px-1.5 py-1.5 sm:flex-row sm:items-center sm:gap-2.5 sm:rounded-xl sm:px-3 sm:py-2.5">
+          <BookCopy className="h-3 w-3 shrink-0 text-slate-300 sm:h-4 sm:w-4" />
           <div className="min-w-0">
-            <div className="text-slate-400">Total issues</div>
-            <div className="mt-0.5 font-mono font-bold text-slate-200">{sortedLoans.length} records</div>
+            <div className="leading-tight text-slate-400">Total issues</div>
+            <div className="mt-0.5 text-[9px] font-mono font-bold text-slate-200 sm:text-[10px]">{sortedLoans.length} records</div>
           </div>
         </div>
-        <div className="flex min-w-0 items-center gap-2 rounded-lg border border-slate-800 bg-slate-950/50 px-2 py-2 sm:gap-2.5 sm:rounded-xl sm:px-3 sm:py-2.5">
-          <CircleDollarSign className={`h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4 ${
+        <div className="flex min-w-0 flex-col items-start gap-1 rounded-lg border border-slate-800 bg-slate-950/50 px-1.5 py-1.5 sm:flex-row sm:items-center sm:gap-2.5 sm:rounded-xl sm:px-3 sm:py-2.5">
+          <CircleDollarSign className={`h-3 w-3 shrink-0 sm:h-4 sm:w-4 ${
             fineSummary.dueFine > 0 ? "text-rose-400" : "text-emerald-400"
           }`} />
           <div className="min-w-0">
-            <div className="text-slate-400">Late charges due</div>
-            <div className={`mt-0.5 font-mono font-bold ${
+            <div className="leading-tight text-slate-400">Late charges due</div>
+            <div className={`mt-0.5 text-[9px] font-mono font-bold sm:text-[10px] ${
               fineSummary.dueFine > 0 ? "text-rose-400" : "text-emerald-400"
             }`}>₹{fineSummary.dueFine.toLocaleString("en-IN")}</div>
           </div>
         </div>
-        <div className="flex min-w-0 items-center gap-2 rounded-lg border border-slate-800 bg-slate-950/50 px-2 py-2 sm:gap-2.5 sm:rounded-xl sm:px-3 sm:py-2.5">
-          <BadgeCheck className="h-3.5 w-3.5 shrink-0 text-emerald-400 sm:h-4 sm:w-4" />
+        <div className="flex min-w-0 flex-col items-start gap-1 rounded-lg border border-slate-800 bg-slate-950/50 px-1.5 py-1.5 sm:flex-row sm:items-center sm:gap-2.5 sm:rounded-xl sm:px-3 sm:py-2.5">
+          <BadgeCheck className="h-3 w-3 shrink-0 text-emerald-400 sm:h-4 sm:w-4" />
           <div className="min-w-0">
-            <div className="text-slate-400">Charges paid</div>
-            <div className="mt-0.5 font-mono font-bold text-emerald-400">₹{fineSummary.paidFine.toLocaleString("en-IN")}</div>
+            <div className="leading-tight text-slate-400">Charges paid</div>
+            <div className="mt-0.5 text-[9px] font-mono font-bold text-emerald-400 sm:text-[10px]">₹{fineSummary.paidFine.toLocaleString("en-IN")}</div>
           </div>
         </div>
       </div>

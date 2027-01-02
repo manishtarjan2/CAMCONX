@@ -439,39 +439,14 @@ export function LibrarianWorkstationView() {
 
       {workspaceView === "ISSUE" && (
         <div className="space-y-3">
-          {/* Student Search & Quick Issue Section */}
+          {/* Student Search */}
           <div className="bg-slate-900 border border-slate-800 p-3.5 rounded-2xl space-y-3">
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-2.5 items-end">
-              <div className="lg:col-span-8">
-                <StudentLibraryLookup
-                  key={`${currentInstitution.id}-${selectedStudent?.id || ""}`}
-                  students={campusStudents}
-                  selectedStudentId={selectedStudent?.id || ""}
-                  onSelectStudent={(student) => setIssueStudentCamId(student.id)}
-                />
-              </div>
-              <div className="lg:col-span-4 space-y-1.5">
-                <label htmlFor="library-issue-student" className="text-xs font-semibold text-slate-300 block">
-                  Quick Select Student
-                </label>
-                <select
-                  id="library-issue-student"
-                  value={selectedStudent?.id || ""}
-                  onChange={(event) => {
-                    setIssueStudentCamId(event.target.value);
-                  }}
-                  className="w-full px-2.5 py-2 rounded-lg bg-slate-950 border border-slate-800 text-white text-xs"
-                >
-                  <option value="">Select a student</option>
-                  {campusStudents.map((student) => (
-                    <option key={student.id} value={student.id}>
-                      {student.fullName} ({student.id})
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-
+            <StudentLibraryLookup
+              key={`${currentInstitution.id}-${selectedStudent?.id || ""}`}
+              students={campusStudents}
+              selectedStudentId={selectedStudent?.id || ""}
+              onSelectStudent={(student) => setIssueStudentCamId(student.id)}
+            />
           </div>
 
           {selectedStudent && (
